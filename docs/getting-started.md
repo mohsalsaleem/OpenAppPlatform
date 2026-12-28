@@ -20,7 +20,7 @@ curl -fsSL https://raw.githubusercontent.com/mohsalsaleem/OpenAppPlatform/main/i
 
 It downloads `oapctl` for your machine from the latest release, refuses it
 unless it matches the release's `SHA256SUMS`, and installs it in
-`~/.local/bin` (no sudo). `OAP_VERSION=v0.2.0` picks a release.
+`~/.local/bin` (no sudo). `OAP_VERSION=v0.2.1` picks a release.
 
 ## 2. Put OAP on the server
 

@@ -104,7 +104,7 @@ Component kinds and their rules (OAP refuses specs that break them):
 | `web` | Processes that serve HTTP | Needs `port`. Routes point only at web components. `health: {mode: http, path: …}` is recommended, but it runs `wget` inside the container: for images without it (`scratch`, distroless) use `health: {mode: image}` with a `HEALTHCHECK` in the Dockerfile, or none |
 | `worker` | Long-running processes without a port: queue consumers, schedulers | No `port`; must have `health: {mode: image}`. OAP then judges the image's `HEALTHCHECK`; if the image has none, the worker counts as healthy (and ready for `after`) as soon as it is running, so a worker that crashes shows as not running. Add a `HEALTHCHECK` to the Dockerfile when running isn't enough |
 | `job` | One-off tasks such as migrations | One instance, no port, volumes or health check. Mark `destructive: true` if a run changes data in a way a rollback can't undo (dropping columns, deleting rows): such plans always need the owner |
-| `data` | Databases and caches run on the server | Exactly one instance; at least one volume (`volumes: {data: /var/lib/postgresql/data}`) |
+| `data` | Databases and caches run on the server | Zero or one instance and at least one volume (`volumes: {data: /var/lib/postgresql/data}`) |
 
 Other fields you'll need:
 
@@ -130,8 +130,8 @@ Other fields you'll need:
   briefing says "available memory unknown"): size against
   `memory_total_mib` minus what already runs there, and say so in your
   summary.
-- `instances` is 1 to 4. Only stateless web and worker components should
-  run more than one.
+- `instances` defaults to one. Zero stops a non-job component. The maximum
+  is four. Only stateless web and worker components should run more than one.
 
 Secret names are lowercase letters, digits and dashes. Prefix them with the
 application's name (`shop-database-url`, `shop-stripe-key`) so they don't
@@ -184,7 +184,10 @@ Through MCP or the API:
    gaps and likely causes. Fix forward with a new proposal, or roll back.
 
 Later changes use the narrow intents: `deploy` (new images), `scale`,
-`configure` (plain env), `rollback`, and `spec_patch` for anything else.
+`configure` (plain env), `rollback`, and `spec_patch` for other edits.
+To retire the entire application, propose `remove` and review its plan.
+Keep volumes unless the owner explicitly requests deletion. Propose any
+failed-create cleanup exactly as supplied in the outcome.
 
 ## Checklist before proposing
 

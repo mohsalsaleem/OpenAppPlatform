@@ -78,15 +78,12 @@ components:
 
 ## Status
 
-v0.2.0 is the first release of this design, for early users. Its main
-limits are:
+v0.2.1 adds stop, resume and removal. Preview a removal with
+`oapctl app remove hello --json`. Named volumes stay by default.
 
-- one server per installation;
-- an application can't be removed yet, and a component can't be scaled to
-  0 (planned for v0.2.1);
-- releases aren't signed.
+Each installation manages one server. Releases aren't signed.
 
-All of them are in the [release notes](docs/release-notes/v0.2.0.md) and
+See the [release notes](docs/release-notes/v0.2.1.md) and
 the [security model](docs/security.md#known-limitations). What comes next
 is in the [roadmap](ROADMAP.md).
 

@@ -13,11 +13,12 @@ MCP, Connect, gRPC and JSON, scoped agents and the policy envelope,
 deploys without dropped requests, extensions. See the
 [release notes](docs/release-notes/v0.2.0.md).
 
-## v0.2.1
+## v0.2.1 (released)
 
-- **Remove an application, and scale a component to 0.** A failed create
-  offers its own removal. Proposed in the
-  [rewrite plan](docs/architecture/rewrite-plan.md#proposals-awaiting-the-owner).
+Stop and resume components, remove an application with its data retained
+by default, and offer guarded cleanup after a failed create. See the
+[release notes](docs/release-notes/v0.2.1.md) and
+[acceptance evidence](docs/architecture/v0.2.1.md).
 
 ## v0.3 candidates
 
