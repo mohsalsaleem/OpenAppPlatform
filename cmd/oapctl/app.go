@@ -10,6 +10,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"google.golang.org/protobuf/proto"
 	"io"
 	"net"
 	"net/http"
@@ -285,7 +286,7 @@ func (a *app) appScale(ctx context.Context, args []string) int {
 		return a.fail(errors.New("usage: app scale APP COMPONENT INSTANCES [ADDR]"))
 	}
 	n, err := strconv.Atoi(pos[2])
-	if err != nil || n < 0 {
+	if err != nil || n < 0 || n > 4 {
 		return a.fail(fmt.Errorf("%q isn't a number of instances", pos[2]))
 	}
 	addr := ""
@@ -302,7 +303,7 @@ func (a *app) appScale(ctx context.Context, args []string) int {
 	}
 	defer stop()
 	in := &oapv1.Intent{Application: pos[0], Because: fmt.Sprintf("scale %s to %d", pos[1], n),
-		Change: &oapv1.Intent_Scale{Scale: &oapv1.Scale{Component: pos[1], Instances: int32(n)}}}
+		Change: &oapv1.Intent_Scale{Scale: &oapv1.Scale{Component: pos[1], Instances: proto.Int32(int32(n))}}}
 	opID, code := a.runIntent(ctx, client, s, in, *yes)
 	switch code {
 	case noChange:

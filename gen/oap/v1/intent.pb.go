@@ -40,6 +40,7 @@ type Intent struct {
 	//	*Intent_InstallExtension
 	//	*Intent_RemoveExtension
 	//	*Intent_Build
+	//	*Intent_Remove
 	Change        isIntent_Change `protobuf_oneof:"change"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -186,6 +187,15 @@ func (x *Intent) GetBuild() *Build {
 	return nil
 }
 
+func (x *Intent) GetRemove() *Remove {
+	if x != nil {
+		if x, ok := x.Change.(*Intent_Remove); ok {
+			return x.Remove
+		}
+	}
+	return nil
+}
+
 type isIntent_Change interface {
 	isIntent_Change()
 }
@@ -230,6 +240,10 @@ type Intent_Build struct {
 	Build *Build `protobuf:"bytes,19,opt,name=build,proto3,oneof"`
 }
 
+type Intent_Remove struct {
+	Remove *Remove `protobuf:"bytes,20,opt,name=remove,proto3,oneof"`
+}
+
 func (*Intent_Scale) isIntent_Change() {}
 
 func (*Intent_Deploy) isIntent_Change() {}
@@ -250,10 +264,13 @@ func (*Intent_RemoveExtension) isIntent_Change() {}
 
 func (*Intent_Build) isIntent_Change() {}
 
+func (*Intent_Remove) isIntent_Change() {}
+
 type Scale struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Component     string                 `protobuf:"bytes,1,opt,name=component,proto3" json:"component,omitempty"`
-	Instances     int32                  `protobuf:"varint,2,opt,name=instances,proto3" json:"instances,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Component string                 `protobuf:"bytes,1,opt,name=component,proto3" json:"component,omitempty"`
+	// Required. Zero explicitly stops a non-job component.
+	Instances     *int32 `protobuf:"varint,2,opt,name=instances,proto3,oneof" json:"instances,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -296,10 +313,65 @@ func (x *Scale) GetComponent() string {
 }
 
 func (x *Scale) GetInstances() int32 {
-	if x != nil {
-		return x.Instances
+	if x != nil && x.Instances != nil {
+		return *x.Instances
 	}
 	return 0
+}
+
+// Remove retires the application. Volumes survive unless explicitly named.
+type Remove struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Exact component/volume pairs. Deletion always requires owner approval.
+	DeleteVolumes []string `protobuf:"bytes,1,rep,name=delete_volumes,json=deleteVolumes,proto3" json:"delete_volumes,omitempty"`
+	// A recovery suggestion may only remove the failed revision.
+	ExpectedSpecHash string `protobuf:"bytes,2,opt,name=expected_spec_hash,json=expectedSpecHash,proto3" json:"expected_spec_hash,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *Remove) Reset() {
+	*x = Remove{}
+	mi := &file_oap_v1_intent_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Remove) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Remove) ProtoMessage() {}
+
+func (x *Remove) ProtoReflect() protoreflect.Message {
+	mi := &file_oap_v1_intent_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Remove.ProtoReflect.Descriptor instead.
+func (*Remove) Descriptor() ([]byte, []int) {
+	return file_oap_v1_intent_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *Remove) GetDeleteVolumes() []string {
+	if x != nil {
+		return x.DeleteVolumes
+	}
+	return nil
+}
+
+func (x *Remove) GetExpectedSpecHash() string {
+	if x != nil {
+		return x.ExpectedSpecHash
+	}
+	return ""
 }
 
 // Deploy rolls out a new release of one or more components.
@@ -315,7 +387,7 @@ type Deploy struct {
 
 func (x *Deploy) Reset() {
 	*x = Deploy{}
-	mi := &file_oap_v1_intent_proto_msgTypes[2]
+	mi := &file_oap_v1_intent_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -327,7 +399,7 @@ func (x *Deploy) String() string {
 func (*Deploy) ProtoMessage() {}
 
 func (x *Deploy) ProtoReflect() protoreflect.Message {
-	mi := &file_oap_v1_intent_proto_msgTypes[2]
+	mi := &file_oap_v1_intent_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -340,7 +412,7 @@ func (x *Deploy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Deploy.ProtoReflect.Descriptor instead.
 func (*Deploy) Descriptor() ([]byte, []int) {
-	return file_oap_v1_intent_proto_rawDescGZIP(), []int{2}
+	return file_oap_v1_intent_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *Deploy) GetImages() map[string]string {
@@ -369,7 +441,7 @@ type Rollback struct {
 
 func (x *Rollback) Reset() {
 	*x = Rollback{}
-	mi := &file_oap_v1_intent_proto_msgTypes[3]
+	mi := &file_oap_v1_intent_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -381,7 +453,7 @@ func (x *Rollback) String() string {
 func (*Rollback) ProtoMessage() {}
 
 func (x *Rollback) ProtoReflect() protoreflect.Message {
-	mi := &file_oap_v1_intent_proto_msgTypes[3]
+	mi := &file_oap_v1_intent_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -394,7 +466,7 @@ func (x *Rollback) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Rollback.ProtoReflect.Descriptor instead.
 func (*Rollback) Descriptor() ([]byte, []int) {
-	return file_oap_v1_intent_proto_rawDescGZIP(), []int{3}
+	return file_oap_v1_intent_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *Rollback) GetToRelease() string {
@@ -419,7 +491,7 @@ type Configure struct {
 
 func (x *Configure) Reset() {
 	*x = Configure{}
-	mi := &file_oap_v1_intent_proto_msgTypes[4]
+	mi := &file_oap_v1_intent_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -431,7 +503,7 @@ func (x *Configure) String() string {
 func (*Configure) ProtoMessage() {}
 
 func (x *Configure) ProtoReflect() protoreflect.Message {
-	mi := &file_oap_v1_intent_proto_msgTypes[4]
+	mi := &file_oap_v1_intent_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -444,7 +516,7 @@ func (x *Configure) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Configure.ProtoReflect.Descriptor instead.
 func (*Configure) Descriptor() ([]byte, []int) {
-	return file_oap_v1_intent_proto_rawDescGZIP(), []int{4}
+	return file_oap_v1_intent_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *Configure) GetComponent() string {
@@ -494,7 +566,7 @@ type AddComponent struct {
 
 func (x *AddComponent) Reset() {
 	*x = AddComponent{}
-	mi := &file_oap_v1_intent_proto_msgTypes[5]
+	mi := &file_oap_v1_intent_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -506,7 +578,7 @@ func (x *AddComponent) String() string {
 func (*AddComponent) ProtoMessage() {}
 
 func (x *AddComponent) ProtoReflect() protoreflect.Message {
-	mi := &file_oap_v1_intent_proto_msgTypes[5]
+	mi := &file_oap_v1_intent_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -519,7 +591,7 @@ func (x *AddComponent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddComponent.ProtoReflect.Descriptor instead.
 func (*AddComponent) Descriptor() ([]byte, []int) {
-	return file_oap_v1_intent_proto_rawDescGZIP(), []int{5}
+	return file_oap_v1_intent_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *AddComponent) GetSpec() *structpb.Struct {
@@ -547,7 +619,7 @@ type RemoveComponent struct {
 
 func (x *RemoveComponent) Reset() {
 	*x = RemoveComponent{}
-	mi := &file_oap_v1_intent_proto_msgTypes[6]
+	mi := &file_oap_v1_intent_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -559,7 +631,7 @@ func (x *RemoveComponent) String() string {
 func (*RemoveComponent) ProtoMessage() {}
 
 func (x *RemoveComponent) ProtoReflect() protoreflect.Message {
-	mi := &file_oap_v1_intent_proto_msgTypes[6]
+	mi := &file_oap_v1_intent_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -572,7 +644,7 @@ func (x *RemoveComponent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveComponent.ProtoReflect.Descriptor instead.
 func (*RemoveComponent) Descriptor() ([]byte, []int) {
-	return file_oap_v1_intent_proto_rawDescGZIP(), []int{6}
+	return file_oap_v1_intent_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *RemoveComponent) GetComponent() string {
@@ -600,7 +672,7 @@ type SpecPatch struct {
 
 func (x *SpecPatch) Reset() {
 	*x = SpecPatch{}
-	mi := &file_oap_v1_intent_proto_msgTypes[7]
+	mi := &file_oap_v1_intent_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -612,7 +684,7 @@ func (x *SpecPatch) String() string {
 func (*SpecPatch) ProtoMessage() {}
 
 func (x *SpecPatch) ProtoReflect() protoreflect.Message {
-	mi := &file_oap_v1_intent_proto_msgTypes[7]
+	mi := &file_oap_v1_intent_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -625,7 +697,7 @@ func (x *SpecPatch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SpecPatch.ProtoReflect.Descriptor instead.
 func (*SpecPatch) Descriptor() ([]byte, []int) {
-	return file_oap_v1_intent_proto_rawDescGZIP(), []int{7}
+	return file_oap_v1_intent_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *SpecPatch) GetMergePatch() *structpb.Struct {
@@ -661,7 +733,7 @@ type InstallExtension struct {
 
 func (x *InstallExtension) Reset() {
 	*x = InstallExtension{}
-	mi := &file_oap_v1_intent_proto_msgTypes[8]
+	mi := &file_oap_v1_intent_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -673,7 +745,7 @@ func (x *InstallExtension) String() string {
 func (*InstallExtension) ProtoMessage() {}
 
 func (x *InstallExtension) ProtoReflect() protoreflect.Message {
-	mi := &file_oap_v1_intent_proto_msgTypes[8]
+	mi := &file_oap_v1_intent_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -686,7 +758,7 @@ func (x *InstallExtension) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstallExtension.ProtoReflect.Descriptor instead.
 func (*InstallExtension) Descriptor() ([]byte, []int) {
-	return file_oap_v1_intent_proto_rawDescGZIP(), []int{8}
+	return file_oap_v1_intent_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *InstallExtension) GetName() string {
@@ -762,7 +834,7 @@ type Build struct {
 
 func (x *Build) Reset() {
 	*x = Build{}
-	mi := &file_oap_v1_intent_proto_msgTypes[9]
+	mi := &file_oap_v1_intent_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -774,7 +846,7 @@ func (x *Build) String() string {
 func (*Build) ProtoMessage() {}
 
 func (x *Build) ProtoReflect() protoreflect.Message {
-	mi := &file_oap_v1_intent_proto_msgTypes[9]
+	mi := &file_oap_v1_intent_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -787,7 +859,7 @@ func (x *Build) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Build.ProtoReflect.Descriptor instead.
 func (*Build) Descriptor() ([]byte, []int) {
-	return file_oap_v1_intent_proto_rawDescGZIP(), []int{9}
+	return file_oap_v1_intent_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *Build) GetComponent() string {
@@ -849,7 +921,7 @@ type RemoveExtension struct {
 
 func (x *RemoveExtension) Reset() {
 	*x = RemoveExtension{}
-	mi := &file_oap_v1_intent_proto_msgTypes[10]
+	mi := &file_oap_v1_intent_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -861,7 +933,7 @@ func (x *RemoveExtension) String() string {
 func (*RemoveExtension) ProtoMessage() {}
 
 func (x *RemoveExtension) ProtoReflect() protoreflect.Message {
-	mi := &file_oap_v1_intent_proto_msgTypes[10]
+	mi := &file_oap_v1_intent_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -874,7 +946,7 @@ func (x *RemoveExtension) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveExtension.ProtoReflect.Descriptor instead.
 func (*RemoveExtension) Descriptor() ([]byte, []int) {
-	return file_oap_v1_intent_proto_rawDescGZIP(), []int{10}
+	return file_oap_v1_intent_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *RemoveExtension) GetName() string {
@@ -896,7 +968,7 @@ type Source struct {
 
 func (x *Source) Reset() {
 	*x = Source{}
-	mi := &file_oap_v1_intent_proto_msgTypes[11]
+	mi := &file_oap_v1_intent_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -908,7 +980,7 @@ func (x *Source) String() string {
 func (*Source) ProtoMessage() {}
 
 func (x *Source) ProtoReflect() protoreflect.Message {
-	mi := &file_oap_v1_intent_proto_msgTypes[11]
+	mi := &file_oap_v1_intent_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -921,7 +993,7 @@ func (x *Source) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Source.ProtoReflect.Descriptor instead.
 func (*Source) Descriptor() ([]byte, []int) {
-	return file_oap_v1_intent_proto_rawDescGZIP(), []int{11}
+	return file_oap_v1_intent_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *Source) GetRepository() string {
@@ -949,7 +1021,7 @@ var File_oap_v1_intent_proto protoreflect.FileDescriptor
 
 const file_oap_v1_intent_proto_rawDesc = "" +
 	"\n" +
-	"\x13oap/v1/intent.proto\x12\x06oap.v1\x1a\x1cgoogle/protobuf/struct.proto\"\xef\x04\n" +
+	"\x13oap/v1/intent.proto\x12\x06oap.v1\x1a\x1cgoogle/protobuf/struct.proto\"\x99\x05\n" +
 	"\x06Intent\x12 \n" +
 	"\vapplication\x18\x01 \x01(\tR\vapplication\x12\x18\n" +
 	"\abecause\x18\x02 \x01(\tR\abecause\x12%\n" +
@@ -964,11 +1036,17 @@ const file_oap_v1_intent_proto_rawDesc = "" +
 	"spec_patch\x18\x10 \x01(\v2\x11.oap.v1.SpecPatchH\x00R\tspecPatch\x12G\n" +
 	"\x11install_extension\x18\x11 \x01(\v2\x18.oap.v1.InstallExtensionH\x00R\x10installExtension\x12D\n" +
 	"\x10remove_extension\x18\x12 \x01(\v2\x17.oap.v1.RemoveExtensionH\x00R\x0fremoveExtension\x12%\n" +
-	"\x05build\x18\x13 \x01(\v2\r.oap.v1.BuildH\x00R\x05buildB\b\n" +
-	"\x06change\"C\n" +
+	"\x05build\x18\x13 \x01(\v2\r.oap.v1.BuildH\x00R\x05build\x12(\n" +
+	"\x06remove\x18\x14 \x01(\v2\x0e.oap.v1.RemoveH\x00R\x06removeB\b\n" +
+	"\x06change\"V\n" +
 	"\x05Scale\x12\x1c\n" +
-	"\tcomponent\x18\x01 \x01(\tR\tcomponent\x12\x1c\n" +
-	"\tinstances\x18\x02 \x01(\x05R\tinstances\"\x9f\x01\n" +
+	"\tcomponent\x18\x01 \x01(\tR\tcomponent\x12!\n" +
+	"\tinstances\x18\x02 \x01(\x05H\x00R\tinstances\x88\x01\x01B\f\n" +
+	"\n" +
+	"_instances\"]\n" +
+	"\x06Remove\x12%\n" +
+	"\x0edelete_volumes\x18\x01 \x03(\tR\rdeleteVolumes\x12,\n" +
+	"\x12expected_spec_hash\x18\x02 \x01(\tR\x10expectedSpecHash\"\x9f\x01\n" +
 	"\x06Deploy\x122\n" +
 	"\x06images\x18\x01 \x03(\v2\x1a.oap.v1.Deploy.ImagesEntryR\x06images\x12&\n" +
 	"\x06source\x18\x02 \x01(\v2\x0e.oap.v1.SourceR\x06source\x1a9\n" +
@@ -1046,47 +1124,49 @@ func file_oap_v1_intent_proto_rawDescGZIP() []byte {
 	return file_oap_v1_intent_proto_rawDescData
 }
 
-var file_oap_v1_intent_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
+var file_oap_v1_intent_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_oap_v1_intent_proto_goTypes = []any{
 	(*Intent)(nil),           // 0: oap.v1.Intent
 	(*Scale)(nil),            // 1: oap.v1.Scale
-	(*Deploy)(nil),           // 2: oap.v1.Deploy
-	(*Rollback)(nil),         // 3: oap.v1.Rollback
-	(*Configure)(nil),        // 4: oap.v1.Configure
-	(*AddComponent)(nil),     // 5: oap.v1.AddComponent
-	(*RemoveComponent)(nil),  // 6: oap.v1.RemoveComponent
-	(*SpecPatch)(nil),        // 7: oap.v1.SpecPatch
-	(*InstallExtension)(nil), // 8: oap.v1.InstallExtension
-	(*Build)(nil),            // 9: oap.v1.Build
-	(*RemoveExtension)(nil),  // 10: oap.v1.RemoveExtension
-	(*Source)(nil),           // 11: oap.v1.Source
-	nil,                      // 12: oap.v1.Deploy.ImagesEntry
-	nil,                      // 13: oap.v1.Configure.SetEnvEntry
-	nil,                      // 14: oap.v1.InstallExtension.SettingsEntry
-	(*structpb.Struct)(nil),  // 15: google.protobuf.Struct
+	(*Remove)(nil),           // 2: oap.v1.Remove
+	(*Deploy)(nil),           // 3: oap.v1.Deploy
+	(*Rollback)(nil),         // 4: oap.v1.Rollback
+	(*Configure)(nil),        // 5: oap.v1.Configure
+	(*AddComponent)(nil),     // 6: oap.v1.AddComponent
+	(*RemoveComponent)(nil),  // 7: oap.v1.RemoveComponent
+	(*SpecPatch)(nil),        // 8: oap.v1.SpecPatch
+	(*InstallExtension)(nil), // 9: oap.v1.InstallExtension
+	(*Build)(nil),            // 10: oap.v1.Build
+	(*RemoveExtension)(nil),  // 11: oap.v1.RemoveExtension
+	(*Source)(nil),           // 12: oap.v1.Source
+	nil,                      // 13: oap.v1.Deploy.ImagesEntry
+	nil,                      // 14: oap.v1.Configure.SetEnvEntry
+	nil,                      // 15: oap.v1.InstallExtension.SettingsEntry
+	(*structpb.Struct)(nil),  // 16: google.protobuf.Struct
 }
 var file_oap_v1_intent_proto_depIdxs = []int32{
 	1,  // 0: oap.v1.Intent.scale:type_name -> oap.v1.Scale
-	2,  // 1: oap.v1.Intent.deploy:type_name -> oap.v1.Deploy
-	3,  // 2: oap.v1.Intent.rollback:type_name -> oap.v1.Rollback
-	4,  // 3: oap.v1.Intent.configure:type_name -> oap.v1.Configure
-	5,  // 4: oap.v1.Intent.add_component:type_name -> oap.v1.AddComponent
-	6,  // 5: oap.v1.Intent.remove_component:type_name -> oap.v1.RemoveComponent
-	7,  // 6: oap.v1.Intent.spec_patch:type_name -> oap.v1.SpecPatch
-	8,  // 7: oap.v1.Intent.install_extension:type_name -> oap.v1.InstallExtension
-	10, // 8: oap.v1.Intent.remove_extension:type_name -> oap.v1.RemoveExtension
-	9,  // 9: oap.v1.Intent.build:type_name -> oap.v1.Build
-	12, // 10: oap.v1.Deploy.images:type_name -> oap.v1.Deploy.ImagesEntry
-	11, // 11: oap.v1.Deploy.source:type_name -> oap.v1.Source
-	13, // 12: oap.v1.Configure.set_env:type_name -> oap.v1.Configure.SetEnvEntry
-	15, // 13: oap.v1.AddComponent.spec:type_name -> google.protobuf.Struct
-	15, // 14: oap.v1.SpecPatch.merge_patch:type_name -> google.protobuf.Struct
-	14, // 15: oap.v1.InstallExtension.settings:type_name -> oap.v1.InstallExtension.SettingsEntry
-	16, // [16:16] is the sub-list for method output_type
-	16, // [16:16] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	3,  // 1: oap.v1.Intent.deploy:type_name -> oap.v1.Deploy
+	4,  // 2: oap.v1.Intent.rollback:type_name -> oap.v1.Rollback
+	5,  // 3: oap.v1.Intent.configure:type_name -> oap.v1.Configure
+	6,  // 4: oap.v1.Intent.add_component:type_name -> oap.v1.AddComponent
+	7,  // 5: oap.v1.Intent.remove_component:type_name -> oap.v1.RemoveComponent
+	8,  // 6: oap.v1.Intent.spec_patch:type_name -> oap.v1.SpecPatch
+	9,  // 7: oap.v1.Intent.install_extension:type_name -> oap.v1.InstallExtension
+	11, // 8: oap.v1.Intent.remove_extension:type_name -> oap.v1.RemoveExtension
+	10, // 9: oap.v1.Intent.build:type_name -> oap.v1.Build
+	2,  // 10: oap.v1.Intent.remove:type_name -> oap.v1.Remove
+	13, // 11: oap.v1.Deploy.images:type_name -> oap.v1.Deploy.ImagesEntry
+	12, // 12: oap.v1.Deploy.source:type_name -> oap.v1.Source
+	14, // 13: oap.v1.Configure.set_env:type_name -> oap.v1.Configure.SetEnvEntry
+	16, // 14: oap.v1.AddComponent.spec:type_name -> google.protobuf.Struct
+	16, // 15: oap.v1.SpecPatch.merge_patch:type_name -> google.protobuf.Struct
+	15, // 16: oap.v1.InstallExtension.settings:type_name -> oap.v1.InstallExtension.SettingsEntry
+	17, // [17:17] is the sub-list for method output_type
+	17, // [17:17] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_oap_v1_intent_proto_init() }
@@ -1105,16 +1185,18 @@ func file_oap_v1_intent_proto_init() {
 		(*Intent_InstallExtension)(nil),
 		(*Intent_RemoveExtension)(nil),
 		(*Intent_Build)(nil),
+		(*Intent_Remove)(nil),
 	}
-	file_oap_v1_intent_proto_msgTypes[4].OneofWrappers = []any{}
-	file_oap_v1_intent_proto_msgTypes[11].OneofWrappers = []any{}
+	file_oap_v1_intent_proto_msgTypes[1].OneofWrappers = []any{}
+	file_oap_v1_intent_proto_msgTypes[5].OneofWrappers = []any{}
+	file_oap_v1_intent_proto_msgTypes[12].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_oap_v1_intent_proto_rawDesc), len(file_oap_v1_intent_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   15,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

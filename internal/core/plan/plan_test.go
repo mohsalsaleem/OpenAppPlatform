@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"google.golang.org/protobuf/proto"
 	"os"
 	"path/filepath"
 	"strings"
@@ -173,9 +174,9 @@ const shop = `{"api_version": "oap.dev/v1", "kind": "Application", "name": "shop
 
 func TestGoldenScaleUpAndDown(t *testing.T) {
 	h := history{}
-	up := mustCompile(t, jsonTree(t, web), h, on("site", &oapv1.Scale{Component: "web", Instances: 3}))
+	up := mustCompile(t, jsonTree(t, web), h, on("site", &oapv1.Scale{Component: "web", Instances: proto.Int32(3)}))
 	goldenPlan(t, "scale-1-to-3", up, Build(up))
-	down := mustCompile(t, up.NewTree, h, on("site", &oapv1.Scale{Component: "web", Instances: 1}))
+	down := mustCompile(t, up.NewTree, h, on("site", &oapv1.Scale{Component: "web", Instances: proto.Int32(1)}))
 	goldenPlan(t, "scale-3-to-1", down, Build(down))
 }
 

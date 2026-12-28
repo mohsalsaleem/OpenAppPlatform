@@ -27,7 +27,7 @@
           "may": {
             "type": "array",
             "maxItems": 16,
-            "items": {"type": "string", "enum": ["scale", "deploy", "rollback", "configure", "add-component", "remove-component", "spec-patch", "install-extension", "remove-extension", "build"]}
+            "items": {"type": "string", "enum": ["scale", "deploy", "rollback", "configure", "add-component", "remove-component", "spec-patch", "remove", "install-extension", "remove-extension", "build"]}
           }
         }
       }

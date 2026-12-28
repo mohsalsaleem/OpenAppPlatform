@@ -22,12 +22,22 @@ message Intent {
     InstallExtension install_extension = 17;
     RemoveExtension remove_extension = 18;
     Build build = 19;
+    Remove remove = 20;
   }
 }
 
 message Scale {
   string component = 1;
-  int32 instances = 2;
+  // Required. Zero explicitly stops a non-job component.
+  optional int32 instances = 2;
+}
+
+// Remove retires the application. Volumes survive unless explicitly named.
+message Remove {
+  // Exact component/volume pairs. Deletion always requires owner approval.
+  repeated string delete_volumes = 1;
+  // A recovery suggestion may only remove the failed revision.
+  string expected_spec_hash = 2;
 }
 
 // Deploy rolls out a new release of one or more components.

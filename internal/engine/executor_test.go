@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"google.golang.org/protobuf/proto"
 	"strings"
 	"testing"
 	"time"
@@ -84,8 +85,8 @@ func compile(t testing.TB, name string, cur any, history map[string]any, in *oap
 // scenarios mirrors the planner's golden plans.
 func scenarios(t testing.TB) []scenario {
 	h := map[string]any{}
-	up := compile(t, "scale 1 to 3", tree(t, web), h, on("site", &oapv1.Scale{Component: "web", Instances: 3}))
-	down := compile(t, "scale 3 to 1", up.op.NewTree, h, on("site", &oapv1.Scale{Component: "web", Instances: 1}))
+	up := compile(t, "scale 1 to 3", tree(t, web), h, on("site", &oapv1.Scale{Component: "web", Instances: proto.Int32(3)}))
+	down := compile(t, "scale 3 to 1", up.op.NewTree, h, on("site", &oapv1.Scale{Component: "web", Instances: proto.Int32(1)}))
 	deploy := compile(t, "deploy with job", tree(t, shop), h, on("shop", &oapv1.Deploy{Images: map[string]string{
 		"api": "reg/api:8", "worker": "reg/api:8", "migrate": "reg/migrations:8"}}))
 	oldHash, _ := spec.Hash(deploy.oldTree)

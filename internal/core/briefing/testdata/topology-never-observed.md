@@ -15,7 +15,7 @@ Health unknown; spec `sha256:566c4be03990…`.
 
 You are agent `claude`. Applications: *. Actions: scale, deploy, rollback.
 
-- topology-example: deploy (allowed), rollback (allowed), add-component (needs approval), spec-patch (needs approval)
+- topology-example: deploy (allowed), rollback (allowed), add-component (needs approval), spec-patch (needs approval), remove (needs approval)
 - topology-example/web: scale (allowed), configure (needs approval), remove-component (needs approval)
 - topology-example/worker: scale (allowed), configure (needs approval), remove-component (needs approval)
 

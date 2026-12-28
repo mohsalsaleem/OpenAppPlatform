@@ -34,7 +34,7 @@ var DefaultEnvelope = map[string]any{
 	"agents": map[string]any{
 		"owner": map[string]any{
 			"scope": map[string]any{"applications": []any{"*"}},
-			"may": []any{"scale", "deploy", "rollback", "configure", "add-component", "remove-component", "spec-patch",
+			"may": []any{"scale", "deploy", "rollback", "configure", "add-component", "remove-component", "spec-patch", "remove",
 				"install-extension", "remove-extension", "build"},
 		},
 	},

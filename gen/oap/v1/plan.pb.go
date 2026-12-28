@@ -97,6 +97,9 @@ const (
 	StepKind_STEP_KIND_STOP_EXTENSION StepKind = 14
 	// A component's image is built from source through the build queue.
 	StepKind_STEP_KIND_BUILD StepKind = 15
+	// Reconcile remaining application-owned runtime resources.
+	StepKind_STEP_KIND_REMOVE_RUNTIME StepKind = 16
+	StepKind_STEP_KIND_REMOVE_DESIRED StepKind = 17
 )
 
 // Enum value maps for StepKind.
@@ -118,6 +121,8 @@ var (
 		13: "STEP_KIND_START_EXTENSION",
 		14: "STEP_KIND_STOP_EXTENSION",
 		15: "STEP_KIND_BUILD",
+		16: "STEP_KIND_REMOVE_RUNTIME",
+		17: "STEP_KIND_REMOVE_DESIRED",
 	}
 	StepKind_value = map[string]int32{
 		"STEP_KIND_UNSPECIFIED":           0,
@@ -136,6 +141,8 @@ var (
 		"STEP_KIND_START_EXTENSION":       13,
 		"STEP_KIND_STOP_EXTENSION":        14,
 		"STEP_KIND_BUILD":                 15,
+		"STEP_KIND_REMOVE_RUNTIME":        16,
+		"STEP_KIND_REMOVE_DESIRED":        17,
 	}
 )
 
@@ -725,7 +732,7 @@ const file_oap_v1_plan_proto_rawDesc = "" +
 	"\x10RISK_UNSPECIFIED\x10\x00\x12\x10\n" +
 	"\fRISK_ROUTINE\x10\x01\x12\x12\n" +
 	"\x0eRISK_SENSITIVE\x10\x02\x12\x15\n" +
-	"\x11RISK_IRREVERSIBLE\x10\x03*\xbf\x03\n" +
+	"\x11RISK_IRREVERSIBLE\x10\x03*\xfb\x03\n" +
 	"\bStepKind\x12\x19\n" +
 	"\x15STEP_KIND_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18STEP_KIND_START_INSTANCE\x10\x01\x12\x19\n" +
@@ -743,7 +750,9 @@ const file_oap_v1_plan_proto_rawDesc = "" +
 	"\x17STEP_KIND_WRITE_DESIRED\x10\f\x12\x1d\n" +
 	"\x19STEP_KIND_START_EXTENSION\x10\r\x12\x1c\n" +
 	"\x18STEP_KIND_STOP_EXTENSION\x10\x0e\x12\x13\n" +
-	"\x0fSTEP_KIND_BUILD\x10\x0fB:Z8github.com/mohsalsaleem/OpenAppPlatform/gen/oap/v1;oapv1b\x06proto3"
+	"\x0fSTEP_KIND_BUILD\x10\x0f\x12\x1c\n" +
+	"\x18STEP_KIND_REMOVE_RUNTIME\x10\x10\x12\x1c\n" +
+	"\x18STEP_KIND_REMOVE_DESIRED\x10\x11B:Z8github.com/mohsalsaleem/OpenAppPlatform/gen/oap/v1;oapv1b\x06proto3"
 
 var (
 	file_oap_v1_plan_proto_rawDescOnce sync.Once

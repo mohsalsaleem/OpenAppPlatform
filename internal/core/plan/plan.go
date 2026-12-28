@@ -7,6 +7,7 @@ package plan
 
 import (
 	"fmt"
+	"google.golang.org/protobuf/proto"
 	"sort"
 
 	oapv1 "github.com/mohsalsaleem/OpenAppPlatform/gen/oap/v1"
@@ -346,7 +347,7 @@ func undo(in Input) *oapv1.Intent {
 	switch c := in.Intent.GetChange().(type) {
 	case *oapv1.Intent_Scale:
 		was := in.Old.Components[c.Scale.Component].Instances
-		u.Change = &oapv1.Intent_Scale{Scale: &oapv1.Scale{Component: c.Scale.Component, Instances: int32(was)}}
+		u.Change = &oapv1.Intent_Scale{Scale: &oapv1.Scale{Component: c.Scale.Component, Instances: proto.Int32(int32(was))}}
 		return u
 	case *oapv1.Intent_Deploy, *oapv1.Intent_Rollback:
 		u.Change = &oapv1.Intent_Rollback{Rollback: &oapv1.Rollback{ToRelease: in.OldHash}}

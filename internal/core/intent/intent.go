@@ -27,6 +27,7 @@ const (
 	KindRollback        Kind = "rollback"
 	KindConfigure       Kind = "configure"
 	KindAddComponent    Kind = "add-component"
+	KindRemove          Kind = "remove"
 	KindRemoveComponent Kind = "remove-component"
 	KindSpecPatch       Kind = "spec-patch"
 )
@@ -112,6 +113,8 @@ func KindOf(in *oapv1.Intent) Kind {
 		return KindAddComponent
 	case *oapv1.Intent_RemoveComponent:
 		return KindRemoveComponent
+	case *oapv1.Intent_Remove:
+		return KindRemove
 	case *oapv1.Intent_SpecPatch:
 		return KindSpecPatch
 	case *oapv1.Intent_InstallExtension:
@@ -191,7 +194,7 @@ func invalid(in *oapv1.Intent, problems []spec.Problem) *Error {
 		for _, p := range problems {
 			if p.Why == spec.WhyRange && strings.HasSuffix(p.Path, ".instances") {
 				fixed := proto.Clone(in).(*oapv1.Intent)
-				fixed.GetScale().Instances = clamp(s.Instances, 1, 4)
+				fixed.GetScale().Instances = proto.Int32(clamp(s.GetInstances(), 0, 4))
 				e.Remedy = &oapv1.Remedy{Action: &oapv1.Remedy_Intent{Intent: fixed}}
 			}
 		}
@@ -217,7 +220,10 @@ func scale(components map[string]any, s *oapv1.Scale) *Error {
 	if err != nil {
 		return err
 	}
-	c["instances"] = int64(s.Instances)
+	if s.Instances == nil {
+		return fail(WhyBadValue, "scale.instances", "specify the instance count explicitly")
+	}
+	c["instances"] = int64(s.GetInstances())
 	return nil
 }
 

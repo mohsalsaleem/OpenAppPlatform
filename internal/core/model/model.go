@@ -101,8 +101,11 @@ const (
 // of what each instance runs. The instance count is left out, so scaling
 // keeps the release and running instances stay current.
 func Release(c spec.Component) string {
-	c.Instances = 0
-	b, err := json.Marshal(c) // field order is fixed and map keys are sorted
+	// Shadow the count so release identities stay byte-compatible with v0.2.0.
+	b, err := json.Marshal(struct {
+		spec.Component
+		Instances int `json:"instances,omitempty"`
+	}{Component: c}) // field order is fixed and map keys are sorted
 	if err != nil {
 		panic(err) // a validated spec always marshals
 	}

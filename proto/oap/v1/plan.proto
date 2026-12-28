@@ -76,6 +76,9 @@ enum StepKind {
   STEP_KIND_STOP_EXTENSION = 14;
   // A component's image is built from source through the build queue.
   STEP_KIND_BUILD = 15;
+  // Reconcile remaining application-owned runtime resources.
+  STEP_KIND_REMOVE_RUNTIME = 16;
+  STEP_KIND_REMOVE_DESIRED = 17;
 }
 
 // Step is one typed unit of work. Every operation compiles to steps.

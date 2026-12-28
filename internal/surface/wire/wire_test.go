@@ -64,7 +64,7 @@ func TestGoldenProposal(t *testing.T) {
 		Intent: &oapv1.Intent{
 			Application: "shop",
 			Because:     "p95 latency above target since 14:05",
-			Change:      &oapv1.Intent_Scale{Scale: &oapv1.Scale{Component: "api", Instances: 3}},
+			Change:      &oapv1.Intent_Scale{Scale: &oapv1.Scale{Component: "api", Instances: proto.Int32(3)}},
 		},
 		Verdict: oapv1.Verdict_VERDICT_ALLOWED,
 		Risk:    oapv1.Risk_RISK_ROUTINE,
@@ -76,7 +76,7 @@ func TestGoldenProposal(t *testing.T) {
 		BlastRadius: &oapv1.BlastRadius{Components: []string{"api"}, Downtime: "none-expected"},
 		Undo: &oapv1.Intent{
 			Application: "shop",
-			Change:      &oapv1.Intent_Scale{Scale: &oapv1.Scale{Component: "api", Instances: 1}},
+			Change:      &oapv1.Intent_Scale{Scale: &oapv1.Scale{Component: "api", Instances: proto.Int32(1)}},
 		},
 		Next: []string{"apply"},
 	})

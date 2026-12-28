@@ -75,7 +75,7 @@ func patch(t *testing.T, app, js string) *oapv1.Intent {
 }
 
 func scale(app string, n int32) *oapv1.Intent {
-	return &oapv1.Intent{Application: app, Change: &oapv1.Intent_Scale{Scale: &oapv1.Scale{Component: "web", Instances: n}}}
+	return &oapv1.Intent{Application: app, Change: &oapv1.Intent_Scale{Scale: &oapv1.Scale{Component: "web", Instances: proto.Int32(n)}}}
 }
 
 func code(err error) Code {
@@ -194,7 +194,7 @@ func TestProposeRefusals(t *testing.T) {
 	if !errors.As(err, &e) || e.Code != FailedPrecondition || e.Detail.GetRemedy().GetRefresh() != true {
 		t.Fatalf("stale revision: %v", err)
 	}
-	if _, err := r.svc.Propose(ctx, Owner, &oapv1.ProposeRequest{Intent: scale("site", 0)}); code(err) != InvalidArgument {
+	if _, err := r.svc.Propose(ctx, Owner, &oapv1.ProposeRequest{Intent: scale("site", -1)}); code(err) != InvalidArgument {
 		t.Fatalf("invalid intent: %v", err)
 	}
 }

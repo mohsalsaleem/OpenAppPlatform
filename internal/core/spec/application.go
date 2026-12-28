@@ -46,7 +46,7 @@ type Component struct {
 	RegistryCredential string            `json:"registry_credential,omitempty"`
 	Port               int               `json:"port,omitempty"`
 	HostPort           int               `json:"host_port,omitempty"`
-	Instances          int               `json:"instances,omitempty"`
+	Instances          int               `json:"instances"`
 	Env                map[string]string `json:"env,omitempty"`
 	Secrets            map[string]string `json:"secrets,omitempty"`
 	Destructive        bool              `json:"destructive,omitempty"`
@@ -57,6 +57,17 @@ type Component struct {
 	Health             *Health           `json:"health,omitempty"`
 	Readiness          *Readiness        `json:"readiness,omitempty"`
 	Security           *Security         `json:"security,omitempty"`
+}
+
+// UnmarshalJSON distinguishes an omitted count (one) from a deliberate stop.
+func (c *Component) UnmarshalJSON(data []byte) error {
+	type plain Component
+	v := plain{Instances: 1}
+	if err := json.Unmarshal(data, &v); err != nil {
+		return err
+	}
+	*c = Component(v)
+	return nil
 }
 
 // Use is a typed connection to another component.
@@ -128,9 +139,6 @@ func ParseApplication(tree any) (*Application, []Problem) {
 
 func (a *Application) applyDefaults() {
 	for name, c := range a.Components {
-		if c.Instances == 0 {
-			c.Instances = 1
-		}
 		if c.Kind == KindWorker && c.Health == nil {
 			c.Health = &Health{Mode: "image"}
 		}
@@ -186,8 +194,8 @@ func (a *Application) check() []Problem {
 				add(at, WhyKindRule, "jobs run one process with no ports, volumes or health checks; readiness only sets the timeout")
 			}
 		case KindData:
-			if c.Instances != 1 || c.HostPort != 0 {
-				add(at, WhyKindRule, "data components run one instance and are not published on the host")
+			if c.Instances > 1 || c.HostPort != 0 {
+				add(at, WhyKindRule, "data components run at most one instance and are not published on the host")
 			}
 			if len(c.Volumes) == 0 {
 				add(Join(at, "volumes"), WhyKindRule, "data components need at least one volume")
@@ -197,8 +205,8 @@ func (a *Application) check() []Problem {
 			add(Join(at, "destructive"), WhyKindRule, "only jobs can be destructive")
 		}
 		if c.HostPort != 0 {
-			if c.Instances != 1 {
-				add(Join(at, "host_port"), WhyConflict, "a host port needs exactly one instance")
+			if c.Instances > 1 {
+				add(Join(at, "host_port"), WhyConflict, "a host port allows at most one instance")
 			}
 			if other, taken := hostPorts[c.HostPort]; taken {
 				add(Join(at, "host_port"), WhyConflict, "host port %d is also used by %s", c.HostPort, other)
