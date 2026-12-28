@@ -9,6 +9,7 @@ import (
 	oapv1 "github.com/mohsalsaleem/OpenAppPlatform/gen/oap/v1"
 	"github.com/mohsalsaleem/OpenAppPlatform/internal/core/intent"
 	"github.com/mohsalsaleem/OpenAppPlatform/internal/core/spec"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/structpb"
 )
 
@@ -82,7 +83,7 @@ func randomIntent(r *rand.Rand, app map[string]any, h history) *oapv1.Intent {
 	pick := names[r.IntN(len(names))]
 	switch r.IntN(7) {
 	case 0:
-		return on("app", &oapv1.Scale{Component: pick, Instances: int32(1 + r.IntN(4))})
+		return on("app", &oapv1.Scale{Component: pick, Instances: proto.Int32(int32(r.IntN(5)))})
 	case 1:
 		images := map[string]string{}
 		for _, n := range names {
@@ -107,7 +108,7 @@ func randomIntent(r *rand.Rand, app map[string]any, h history) *oapv1.Intent {
 		// Toggle a route for a web component without a host port.
 		c := components[pick].(map[string]any)
 		if c["kind"] != "web" || c["host_port"] != nil {
-			return on("app", &oapv1.Scale{Component: pick, Instances: 2})
+			return on("app", &oapv1.Scale{Component: pick, Instances: proto.Int32(2)})
 		}
 		path := "/" + pick
 		patch := map[string]any{"ingress": map[string]any{"domain": "app.example.com",

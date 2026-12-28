@@ -109,7 +109,7 @@ func TestCompile(t *testing.T) {
 		changes string
 		check   func(*testing.T, *Result)
 	}{
-		{"scale", intent(&oapv1.Scale{Component: "api", Instances: 3}),
+		{"scale", intent(&oapv1.Scale{Component: "api", Instances: proto.Int32(3)}),
 			"add components.api.instances", nil},
 		{"deploy two images", intent(&oapv1.Deploy{Images: map[string]string{"api": "reg/api:8", "migrate": "reg/migrations:8"}}),
 			`replace components.api.image "reg/api:7"→"reg/api:8"; replace components.migrate.image "reg/migrations:7"→"reg/migrations:8"`, nil},
@@ -189,11 +189,11 @@ func TestCompileErrors(t *testing.T) {
 		remedy string // "refresh", "intent" or "fix"
 	}{
 		{"no change named", &oapv1.Intent{Application: "shop"}, WhyMissingChange, "fix"},
-		{"wrong application", &oapv1.Intent{Application: "blog", Change: &oapv1.Intent_Scale{Scale: &oapv1.Scale{Component: "api", Instances: 2}}}, WhyWrongApplication, "refresh"},
-		{"unknown component", intent(&oapv1.Scale{Component: "apii", Instances: 2}), WhyUnknownComponent, "refresh"},
-		{"scale too far", intent(&oapv1.Scale{Component: "api", Instances: 9}), WhyInvalidResult, "intent"},
-		{"scale a job", intent(&oapv1.Scale{Component: "migrate", Instances: 2}), WhyInvalidResult, "fix"},
-		{"same scale", intent(&oapv1.Scale{Component: "api", Instances: 1}), WhyNoChange, "refresh"},
+		{"wrong application", &oapv1.Intent{Application: "blog", Change: &oapv1.Intent_Scale{Scale: &oapv1.Scale{Component: "api", Instances: proto.Int32(2)}}}, WhyWrongApplication, "refresh"},
+		{"unknown component", intent(&oapv1.Scale{Component: "apii", Instances: proto.Int32(2)}), WhyUnknownComponent, "refresh"},
+		{"scale too far", intent(&oapv1.Scale{Component: "api", Instances: proto.Int32(9)}), WhyInvalidResult, "intent"},
+		{"scale a job", intent(&oapv1.Scale{Component: "migrate", Instances: proto.Int32(2)}), WhyInvalidResult, "fix"},
+		{"same scale", intent(&oapv1.Scale{Component: "api", Instances: proto.Int32(1)}), WhyNoChange, "refresh"},
 		{"same image", intent(&oapv1.Deploy{Images: map[string]string{"api": "reg/api:7"}}), WhyNoChange, "refresh"},
 		{"empty deploy", intent(&oapv1.Deploy{}), WhyIncomplete, "fix"},
 		{"bad image", intent(&oapv1.Deploy{Images: map[string]string{"api": "reg/api@sha256:short"}}), WhyInvalidResult, "fix"},
@@ -262,7 +262,7 @@ func TestComponentInUseNamesEveryReference(t *testing.T) {
 }
 
 func TestScaleRemedyClampsToTheLimit(t *testing.T) {
-	_, err := Compile(current(t), intent(&oapv1.Scale{Component: "api", Instances: 9}))
+	_, err := Compile(current(t), intent(&oapv1.Scale{Component: "api", Instances: proto.Int32(9)}))
 	if got := err.Remedy.GetIntent().GetScale().GetInstances(); got != 4 {
 		t.Fatalf("remedy should scale to the maximum of 4, got %d", got)
 	}
@@ -284,5 +284,25 @@ func TestDiff(t *testing.T) {
 	}
 	if len(spec.Diff(a, spec.Clone(a))) != 0 {
 		t.Fatal("a clone has no differences")
+	}
+}
+
+func TestExplicitZero(t *testing.T) {
+	for _, name := range []string{"api", "worker", "db"} {
+		cur := current(t)
+		r, e := Compile(cur, intent(&oapv1.Scale{Component: name, Instances: proto.Int32(0)}))
+		if e != nil || r.App.Components[name].Instances != 0 {
+			t.Fatalf("%s: %v", name, e)
+		}
+		if _, e := Compile(cur, intent(&oapv1.Scale{Component: name})); e == nil {
+			t.Fatal("missing count stopped component")
+		}
+		again, e := Compile(Current{Tree: r.Tree}, intent(&oapv1.Scale{Component: name, Instances: proto.Int32(1)}))
+		if e != nil || again.App.Components[name].Instances != 1 {
+			t.Fatal(e)
+		}
+	}
+	if _, e := Compile(current(t), intent(&oapv1.Scale{Component: "migrate", Instances: proto.Int32(0)})); e == nil {
+		t.Fatal("stopped job")
 	}
 }

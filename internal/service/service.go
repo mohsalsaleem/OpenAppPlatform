@@ -501,6 +501,11 @@ func (s *Service) Propose(ctx context.Context, c Caller, req *oapv1.ProposeReque
 	if in.GetBuild() != nil {
 		return s.proposeBuild(ctx, c, in, head)
 	}
+	if id := in.GetRemove().GetFailedOperationId(); id != "" {
+		if err := s.checkRecovery(ctx, in, id); err != nil {
+			return nil, err
+		}
+	}
 	tree, err := s.current(ctx, in.GetApplication(), creates(in))
 	if err != nil {
 		return nil, err
@@ -523,6 +528,13 @@ func (s *Service) Propose(ctx context.Context, c Caller, req *oapv1.ProposeReque
 }
 
 func summary(in *oapv1.Intent) string {
+	if remove := in.GetRemove(); remove != nil {
+		action := "remove application " + in.Application
+		if len(remove.DeleteVolumes) > 0 {
+			return action + " and permanently delete volumes " + strings.Join(remove.DeleteVolumes, ", ")
+		}
+		return action + " and keep its volumes"
+	}
 	if b := strings.TrimSpace(in.GetBecause()); b != "" {
 		return b
 	}
@@ -560,6 +572,14 @@ func (s *Service) operation(ctx context.Context, id string, p *oapv1.Proposal, f
 	app := in.GetApplication()
 	op := engine.Operation{ID: id, Application: app, Steps: p.GetSteps(), Author: p.GetAgent(), Message: summary(in)}
 	base, err := s.current(ctx, app, creates(in))
+	if !fresh && in.GetRemove() != nil && codeMissing(err) {
+		// A crash may have happened after the last git commit.
+		var found bool
+		base, found, err = s.Desired.ByHash(ctx, p.GetBaseSpecHash())
+		if err == nil && !found {
+			return op, fail(FailedPrecondition, WhyStaleBase, "missing base for interrupted removal")
+		}
+	}
 	if err != nil {
 		return op, err
 	}
@@ -654,6 +674,9 @@ func (s *Service) Apply(ctx context.Context, c Caller, req *oapv1.ApplyRequest) 
 		s.runExtension(id, p)
 		return &oapv1.ApplyResponse{OperationId: id, EntryId: entryID}, nil
 	}
+	if err := s.checkRemovalConflict(ctx, p, entries); err != nil {
+		return nil, err
+	}
 	op, err := s.operation(ctx, id, p, true)
 	if err != nil {
 		return nil, err
@@ -684,7 +707,16 @@ func (s *Service) submit(op engine.Operation) {
 		if errors.As(err, &se) {
 			s.restoreDesired(op)
 		}
-		s.outcome(op.ID, err)
+		var next []*oapv1.Intent
+		if err != nil && op.Old == nil && op.NewTree != nil {
+			// Offer cleanup only when this create actually persisted its desired state.
+			hash, herr := spec.Hash(op.NewTree)
+			_, current, gerr := s.Desired.Get(context.WithoutCancel(s.runCtx), op.Application)
+			if herr == nil && gerr == nil && hash == current {
+				next = []*oapv1.Intent{{Application: op.Application, Because: "clean up failed create " + op.ID, Change: &oapv1.Intent_Remove{Remove: &oapv1.Remove{ExpectedSpecHash: hash, FailedOperationId: op.ID}}}}
+			}
+		}
+		s.outcomeWith(op.ID, err, nil, nil, next...)
 	}()
 }
 
@@ -711,8 +743,8 @@ func (s *Service) outcome(id string, runErr error) { s.outcomeWith(id, runErr, n
 
 // outcomeWith records an operation's outcome, with the images it built and
 // their commits.
-func (s *Service) outcomeWith(id string, runErr error, images, commits map[string]string) {
-	o := &oapv1.Outcome{OperationId: id, Status: oapv1.OutcomeStatus_OUTCOME_STATUS_ACHIEVED}
+func (s *Service) outcomeWith(id string, runErr error, images, commits map[string]string, next ...*oapv1.Intent) {
+	o := &oapv1.Outcome{Next: next, OperationId: id, Status: oapv1.OutcomeStatus_OUTCOME_STATUS_ACHIEVED}
 	if runErr == nil {
 		o.Images, o.Commits = images, commits
 	}
@@ -1016,4 +1048,107 @@ func unrouted(c *oapv1.Component) bool {
 		}
 	}
 	return false
+}
+
+func codeMissing(err error) bool {
+	var e *Error
+	return errors.As(err, &e) && e.Code == NotFound
+}
+
+// An approval must never carry across removal and recreation under the same
+// name, even if both specifications hash identically. Apply holds s.mu.
+func (s *Service) checkRemovalConflict(ctx context.Context, p *oapv1.Proposal, entries []ops.Entry) error {
+	removing := p.Intent.GetRemove() != nil
+	if removing {
+		env, err := s.envelope(ctx)
+		if err != nil {
+			return err
+		}
+		if env.Version != p.EnvelopeVersion {
+			return fail(FailedPrecondition, WhyStaleBase, "policy changed; propose removal again")
+		}
+	}
+	done := map[string]uint64{}
+	proposals := map[string]*oapv1.Proposal{}
+	for _, e := range entries {
+		switch e.Kind {
+		case KindOutcome:
+			done[e.Operation] = e.Revision
+		case KindProposal:
+			je, err := decode(e.Data)
+			if err != nil {
+				return err
+			}
+			if q := je.GetProposal(); q.GetIntent().GetApplication() == p.Intent.Application {
+				proposals[q.Id] = q
+			}
+		}
+	}
+	for _, e := range entries {
+		if e.Kind != KindApply {
+			continue
+		}
+		je, err := decode(e.Data)
+		if err != nil {
+			return err
+		}
+		q := proposals[je.GetParentId()]
+		if q == nil || (!removing && q.Intent.GetRemove() == nil) {
+			continue
+		}
+		if done[e.Operation] == 0 || done[e.Operation] > p.BaseRevision {
+			return fail(FailedPrecondition, WhyStaleBase, "another operation affects %s; await it and propose again", p.Intent.Application)
+		}
+	}
+	return nil
+}
+
+// checkRecovery distinguishes a failed creation from a later recreation
+// with the very same name and spec. A recovery never deletes volumes.
+func (s *Service) checkRecovery(ctx context.Context, in *oapv1.Intent, id string) error {
+	entries, err := s.entries(ctx, 0)
+	if err != nil {
+		return err
+	}
+	var last string
+	var offered bool
+	matches := map[string]bool{}
+	for _, e := range entries {
+		switch e.Kind {
+		case KindProposal:
+			je, err := decode(e.Data)
+			if err != nil {
+				return err
+			}
+			p := je.GetProposal()
+			if p.GetIntent().GetApplication() == in.Application && p.GetIntent().GetBuild() == nil {
+				matches[p.Id] = true
+			}
+		case KindApply:
+			je, err := decode(e.Data)
+			if err != nil {
+				return err
+			}
+			if matches[je.GetParentId()] {
+				last = e.Operation
+			}
+		case KindOutcome:
+			if e.Operation != id {
+				continue
+			}
+			je, err := decode(e.Data)
+			if err != nil {
+				return err
+			}
+			for _, n := range je.GetOutcome().GetNext() {
+				if n.Application == in.Application && proto.Equal(n.GetRemove(), in.GetRemove()) {
+					offered = true
+				}
+			}
+		}
+	}
+	if !offered || last != id {
+		return fail(InvalidArgument, WhyStaleBase, "cleanup no longer matches the last failed creation of %s", in.Application)
+	}
+	return nil
 }

@@ -24,6 +24,7 @@ import (
 	"github.com/mohsalsaleem/OpenAppPlatform/internal/adapters/desiredyaml"
 	"github.com/mohsalsaleem/OpenAppPlatform/internal/core/host"
 	"github.com/mohsalsaleem/OpenAppPlatform/internal/core/spec"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/structpb"
 )
 
@@ -223,6 +224,9 @@ func (a *app) runIntent(ctx context.Context, client oapv1connect.AgentServiceCli
 	var lines []string
 	for i, step := range p.Steps {
 		target := step.Component
+		if step.Volume != "" {
+			target += "/" + step.Volume
+		}
 		if step.Ordinal > 0 {
 			target = fmt.Sprintf("%s#%d", step.Component, step.Ordinal)
 		}
@@ -285,7 +289,7 @@ func (a *app) appScale(ctx context.Context, args []string) int {
 		return a.fail(errors.New("usage: app scale APP COMPONENT INSTANCES [ADDR]"))
 	}
 	n, err := strconv.Atoi(pos[2])
-	if err != nil || n < 0 {
+	if err != nil || n < 0 || n > 4 {
 		return a.fail(fmt.Errorf("%q isn't a number of instances", pos[2]))
 	}
 	addr := ""
@@ -302,7 +306,7 @@ func (a *app) appScale(ctx context.Context, args []string) int {
 	}
 	defer stop()
 	in := &oapv1.Intent{Application: pos[0], Because: fmt.Sprintf("scale %s to %d", pos[1], n),
-		Change: &oapv1.Intent_Scale{Scale: &oapv1.Scale{Component: pos[1], Instances: int32(n)}}}
+		Change: &oapv1.Intent_Scale{Scale: &oapv1.Scale{Component: pos[1], Instances: proto.Int32(int32(n))}}}
 	opID, code := a.runIntent(ctx, client, s, in, *yes)
 	switch code {
 	case noChange:
@@ -625,6 +629,11 @@ func (a *app) applyAndFollow(ctx context.Context, client oapv1connect.AgentServi
 				rs = append(rs, r.Message)
 			}
 			msg := fmt.Sprintf("%s: %s", strings.ToLower(strings.TrimPrefix(outcome.GetStatus().String(), "OUTCOME_STATUS_")), strings.Join(rs, "; "))
+			for _, next := range outcome.GetNext() {
+				if remove := next.GetRemove(); remove != nil && remove.ExpectedSpecHash != "" && len(remove.DeleteVolumes) == 0 {
+					msg += fmt.Sprintf("\nReview cleanup with %s app remove %s --expected-spec-hash %s --failed-operation %s --json", a.cli, next.Application, remove.ExpectedSpecHash, remove.FailedOperationId)
+				}
+			}
 			if rb := p.GetUndo().GetRollback(); rb != nil {
 				msg += fmt.Sprintf("\nRoll back with: %s app rollback %s --to %s", a.cli, p.GetIntent().GetApplication(), rb.ToRelease)
 			}
@@ -671,4 +680,22 @@ func (a *app) applyCmd(ctx context.Context, args []string) int {
 		a.u().Success(fmt.Sprintf("Applied %s (operation %s).", pos[0], opID))
 	}
 	return code
+}
+
+func (a *app) appRemove(ctx context.Context, args []string) int {
+	defer func() { a.mode = human }()
+	req := &oapv1.Remove{}
+	pos, yes, err := a.intentFlags("app remove", args, func(fs *flag.FlagSet) {
+		fs.Func("delete-volume", "permanently delete this component/volume (repeatable)", func(v string) error { req.DeleteVolumes = append(req.DeleteVolumes, v); return nil })
+		fs.StringVar(&req.FailedOperationId, "failed-operation", "", "only clean up this failed create")
+		fs.StringVar(&req.ExpectedSpecHash, "expected-spec-hash", "", "require this desired revision")
+	})
+	if err != nil {
+		return 2
+	}
+	if len(pos) != 1 {
+		return a.fail(errors.New("usage: app remove APP [--delete-volume COMPONENT/VOLUME]"))
+	}
+	in := &oapv1.Intent{Application: pos[0], Because: "remove " + pos[0], Change: &oapv1.Intent_Remove{Remove: req}}
+	return a.runAppIntent(ctx, in, yes, "Removed "+pos[0])
 }

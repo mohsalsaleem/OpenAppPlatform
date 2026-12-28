@@ -33,6 +33,7 @@ import (
 	"github.com/mohsalsaleem/OpenAppPlatform/internal/service"
 	"github.com/mohsalsaleem/OpenAppPlatform/internal/surface/listeners"
 	"github.com/mohsalsaleem/OpenAppPlatform/internal/surface/wire"
+	pb "google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/structpb"
 )
 
@@ -395,7 +396,7 @@ func (r *securityRig) setUp() fixture {
 		r.t.Fatal("the shop didn't start with the owner's API key")
 	}
 	scale := func(app string, n int32) *oapv1.Intent {
-		return &oapv1.Intent{Application: app, Change: &oapv1.Intent_Scale{Scale: &oapv1.Scale{Component: "web", Instances: n}}}
+		return &oapv1.Intent{Application: app, Change: &oapv1.Intent_Scale{Scale: &oapv1.Scale{Component: "web", Instances: pb.Int32(n)}}}
 	}
 	p, err := r.svc.Propose(ctx, service.Owner, &oapv1.ProposeRequest{Intent: scale("blog", 2)})
 	if err != nil {
@@ -468,7 +469,7 @@ func TestAgentStaysInScopeOnEverySurface(t *testing.T) {
 			_, err = c.Explain(ctx, connect.NewRequest(&oapv1.ExplainRequest{Application: "blog"}))
 			denied("explain blog", err)
 			_, err = c.Propose(ctx, connect.NewRequest(&oapv1.ProposeRequest{Intent: &oapv1.Intent{Application: "blog",
-				Change: &oapv1.Intent_Scale{Scale: &oapv1.Scale{Component: "web", Instances: 4}}}}))
+				Change: &oapv1.Intent_Scale{Scale: &oapv1.Scale{Component: "web", Instances: pb.Int32(4)}}}}))
 			denied("propose on blog", err)
 			_, err = c.Apply(ctx, connect.NewRequest(&oapv1.ApplyRequest{ProposalId: f.blogProposal}))
 			denied("apply the owner's blog proposal", err)
@@ -774,7 +775,7 @@ func TestFreshInstallAutonomy(t *testing.T) {
 	}
 
 	routine, err := c.Propose(ctx, connect.NewRequest(&oapv1.ProposeRequest{Intent: &oapv1.Intent{Application: "shop",
-		Change: &oapv1.Intent_Scale{Scale: &oapv1.Scale{Component: "web", Instances: 2}}}}))
+		Change: &oapv1.Intent_Scale{Scale: &oapv1.Scale{Component: "web", Instances: pb.Int32(2)}}}}))
 	if err != nil {
 		t.Fatal(err)
 	}

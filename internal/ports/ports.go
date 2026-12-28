@@ -21,6 +21,8 @@ type Clock interface {
 // starting an instance that already runs returns it, and stopping one that
 // is gone succeeds.
 type Runtime interface {
+	// RemoveApplication removes only this app’s containers and jobs, never storage.
+	RemoveApplication(ctx context.Context, application string) error
 	Start(ctx context.Context, spec ops.InstanceSpec) (id string, err error)
 	Stop(ctx context.Context, ref ops.InstanceRef) error
 	RunJob(ctx context.Context, spec ops.JobSpec) error
@@ -55,6 +57,7 @@ type Builder interface {
 // DesiredRepo stores desired state: one tree per application, the envelope,
 // and every earlier version by content hash.
 type DesiredRepo interface {
+	Remove(ctx context.Context, application, expectedHash, author, message string) error
 	Get(ctx context.Context, application string) (tree any, hash string, err error)
 	ByHash(ctx context.Context, hash string) (tree any, ok bool, err error)
 	Commit(ctx context.Context, application string, tree any, author, message string) (commit string, err error)

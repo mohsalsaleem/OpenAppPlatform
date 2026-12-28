@@ -17,7 +17,7 @@ Health healthy; spec `sha256:16538edcb988…`.
 
 You are agent `claude`. Applications: *. Actions: scale, deploy, rollback.
 
-- two-components: deploy (allowed), rollback (allowed), add-component (needs approval), spec-patch (needs approval)
+- two-components: deploy (allowed), rollback (allowed), add-component (needs approval), spec-patch (needs approval), remove (needs approval)
 - two-components/api: scale (allowed), configure (needs approval), remove-component (needs approval)
 - two-components/frontend: scale (allowed), configure (needs approval), remove-component (needs approval)
 

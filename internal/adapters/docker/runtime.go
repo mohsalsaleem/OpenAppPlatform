@@ -352,8 +352,10 @@ func (r *Runtime) ensureVolume(ctx context.Context, name string, labels map[stri
 	var v struct{ Labels map[string]string }
 	err := r.c.do(ctx, http.MethodGet, "/volumes/"+name, nil, nil, &v)
 	if err == nil {
-		if !r.owned(v.Labels, labels[LabelRole]) {
-			return fmt.Errorf("docker: volume %s exists without this installation's labels; it is left alone", name)
+		for key, value := range labels {
+			if v.Labels[key] != value {
+				return fmt.Errorf("docker: volume %s exists without this installation's labels; it is left alone", name)
+			}
 		}
 		return nil
 	}
@@ -579,9 +581,12 @@ func (r *Runtime) SnapshotVolume(ctx context.Context, key, app, component, volum
 	src := volumeName(r.Install, app, component, volume)
 	var v struct{ Labels map[string]string }
 	if err := r.c.do(ctx, http.MethodGet, "/volumes/"+src, nil, nil, &v); err != nil {
+		if isStatus(err, http.StatusNotFound) {
+			return "", ops.ErrNoVolume
+		}
 		return "", fmt.Errorf("docker: snapshot source %s: %w", src, err)
 	}
-	if !r.owned(v.Labels, RoleVolume) {
+	if !r.ownsVolume(v.Labels, app, component, volume) {
 		return "", fmt.Errorf("docker: volume %s exists without this installation's labels; it is left alone", src)
 	}
 	sum := sha256.Sum256([]byte(key))
@@ -623,7 +628,7 @@ func (r *Runtime) DeleteVolume(ctx context.Context, app, component, volume strin
 	if err != nil {
 		return err
 	}
-	if !r.owned(v.Labels, RoleVolume) {
+	if !r.ownsVolume(v.Labels, app, component, volume) {
 		return fmt.Errorf("docker: volume %s exists without this installation's labels; it is left alone", name)
 	}
 	err = r.c.do(ctx, http.MethodDelete, "/volumes/"+name, nil, nil, nil)
@@ -728,4 +733,34 @@ type mount struct {
 type portBinding struct {
 	HostIP   string `json:"HostIp,omitempty"`
 	HostPort string
+}
+
+// RemoveApplication sweeps historical releases and completed jobs, including
+// failed creates. The bridge belongs to the entire installation.
+func (r *Runtime) RemoveApplication(ctx context.Context, app string) error {
+	for _, role := range []string{RoleInstance, RoleJob} {
+		list, err := r.containers(ctx, role, nil)
+		if err != nil {
+			return err
+		}
+		for _, c := range list {
+			ref, ok := refOf(c.Labels)
+			if !ok || ref.Application != app {
+				continue
+			}
+			if role == RoleInstance {
+				err = r.Stop(ctx, ref)
+			} else {
+				err = r.remove(ctx, c.ID)
+			}
+			if err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (r *Runtime) ownsVolume(labels map[string]string, app, component, v string) bool {
+	return r.owned(labels, RoleVolume) && labels[LabelApplication] == app && labels[LabelComponent] == component && labels[LabelVolume] == v
 }

@@ -155,3 +155,28 @@ func TestReopenKeepsState(t *testing.T) {
 		t.Fatalf("applications %v", apps)
 	}
 }
+
+func TestRemoveKeepsHistory(t *testing.T) {
+	r := open(t)
+	h, err := r.Commit(ctx, "site", app("web:1"), "owner", "create")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Remove(ctx, "site", "stale", "owner", "remove"); err == nil {
+		t.Fatal("removed stale revision")
+	}
+	for range 2 {
+		if err := r.Remove(ctx, "site", h, "owner", "remove"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if names, err := r.Applications(ctx); err != nil || len(names) != 0 {
+		t.Fatal(names, err)
+	}
+	if _, ok, err := r.ByHash(ctx, h); err != nil || !ok {
+		t.Fatal(ok, err)
+	}
+	if _, err := r.Commit(ctx, "site", app("web:1"), "owner", "recreate"); err != nil {
+		t.Fatal(err)
+	}
+}

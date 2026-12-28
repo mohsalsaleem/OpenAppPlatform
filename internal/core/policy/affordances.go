@@ -5,7 +5,7 @@ import (
 )
 
 // Kinds lists every intent kind, in the order affordances are reported.
-var Kinds = []string{"scale", "deploy", "rollback", "configure", "add-component", "remove-component", "spec-patch"}
+var Kinds = []string{"scale", "deploy", "rollback", "configure", "add-component", "remove-component", "spec-patch", "remove"}
 
 // componentKinds are the intent kinds that act on one component.
 var componentKinds = map[string]bool{"scale": true, "configure": true, "remove-component": true}

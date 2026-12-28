@@ -110,6 +110,7 @@ enum HealthStatus {
   HEALTH_STATUS_UNHEALTHY = 3;
   // Not enough fresh evidence to tell.
   HEALTH_STATUS_UNKNOWN = 4;
+  HEALTH_STATUS_STOPPED = 5;
 }
 
 message Health {

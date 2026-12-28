@@ -34,7 +34,7 @@ var DefaultEnvelope = map[string]any{
 	"agents": map[string]any{
 		"owner": map[string]any{
 			"scope": map[string]any{"applications": []any{"*"}},
-			"may": []any{"scale", "deploy", "rollback", "configure", "add-component", "remove-component", "spec-patch",
+			"may": []any{"scale", "deploy", "rollback", "configure", "add-component", "remove-component", "spec-patch", "remove",
 				"install-extension", "remove-extension", "build"},
 		},
 	},
@@ -416,4 +416,47 @@ func or(s, def string) string {
 		return def
 	}
 	return s
+}
+
+// Remove records the deletion in Git. After a crash between unlink and
+// commit, the HEAD copy still identifies the version being removed.
+func (r *Repo) Remove(ctx context.Context, app, expected, author, message string) error {
+	if !appName.MatchString(app) {
+		return ErrNotFound
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	path := appPath(app)
+	b, err := r.read(app)
+	if errors.Is(err, ErrNotFound) {
+		out, err := r.git(ctx, nil, "ls-tree", "--name-only", "HEAD", "--", path)
+		if err != nil || out == "" {
+			return err
+		}
+		data, err := r.git(ctx, nil, "show", "HEAD:"+path)
+		if err != nil {
+			return err
+		}
+		b = []byte(data)
+	} else if err != nil {
+		return err
+	}
+	_, h, err := parse(b)
+	if err != nil {
+		return err
+	}
+	if h != expected {
+		return fmt.Errorf("gitrepo: %s changed before removal", app)
+	}
+	file := filepath.Join(r.dir, path)
+	if err := os.Remove(file); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	if err := r.commit(ctx, path, author, message, "Application: "+app, "Removed-Hash: "+h); err != nil {
+		if restore := os.WriteFile(file, b, 0600); restore != nil {
+			return errors.Join(err, restore)
+		}
+		return err
+	}
+	return nil
 }

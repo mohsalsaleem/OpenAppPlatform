@@ -11,7 +11,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	oapv1 "github.com/mohsalsaleem/OpenAppPlatform/gen/oap/v1"
 	"io"
 	"os"
 	"os/exec"
@@ -20,6 +19,7 @@ import (
 	"strings"
 	"time"
 
+	oapv1 "github.com/mohsalsaleem/OpenAppPlatform/gen/oap/v1"
 	"github.com/mohsalsaleem/OpenAppPlatform/internal/adapters/sshhost"
 	"github.com/mohsalsaleem/OpenAppPlatform/internal/core/host"
 )
@@ -77,6 +77,7 @@ const usage = `Usage:
   %[1]s host handoff [ADDR]                 remove OAP's SSH key once an owner key works; agents then work only through OAP
   %[1]s host uninstall [ADDR] [--keep-access]   reverse everything OAP did on the server, each step approved by you
   %[1]s app apply FILE [ADDR]               create or update an application from its oap.yaml
+  %[1]s app remove APP [--delete-volume COMPONENT/VOLUME]    remove an application
   %[1]s app scale APP COMPONENT N [ADDR]    run N instances of a component
   %[1]s app deploy APP COMPONENT=IMAGE...   roll out new images
   %[1]s app build APP COMPONENT --repo URL --commit REF   build an image from source on the server
@@ -124,6 +125,8 @@ func (a *app) run(ctx context.Context, args []string) int {
 		return a.hostUninstall(ctx, args[2:])
 	case len(args) >= 2 && args[0] == "app" && args[1] == "apply":
 		return a.appApply(ctx, args[2:])
+	case len(args) >= 2 && args[0] == "app" && args[1] == "remove":
+		return a.appRemove(ctx, args[2:])
 	case len(args) >= 2 && args[0] == "app" && args[1] == "scale":
 		return a.appScale(ctx, args[2:])
 	case len(args) >= 2 && args[0] == "app" && args[1] == "deploy":

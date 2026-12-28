@@ -42,7 +42,7 @@ The tools are the seven primitives:
 | Tool | What it does |
 |---|---|
 | `observe` | The world: applications, components, instances, routes, health |
-| `propose` | A change (create, deploy, scale, rollback, configure, add or remove a component, spec patch). OAP returns a plan and a verdict: allowed, needs approval, or refused |
+| `propose` | A change (create, deploy, scale, rollback, configure, add or remove a component, remove an application, spec patch). OAP returns a plan and a verdict: allowed, needs approval, or refused |
 | `apply` | Carry out a proposal. Applying the same proposal twice is safe |
 | `await` | Follow an operation to its outcome |
 | `watch` | Events as they happen |
@@ -54,6 +54,19 @@ The CLI (`oapctl app apply`, `oapctl app deploy`, `oapctl app scale`,
 the same API, and a change made through one is the same change through any
 other. Every CLI command takes `--json`, or `--events` for a stream of JSON
 lines.
+
+## Stop or remove
+
+Use `{"application":"shop","scale":{"component":"web","instances":0}}`
+to stop the web component. Specify a positive count to resume it. A fresh
+observation reports `HEALTH_STATUS_STOPPED` when it has stopped.
+
+Propose `{"application":"shop","remove":{}}` to retire shop. The envelope
+action is `remove`. Review the full blast radius. Volumes are retained.
+Only name a volume in `remove.delete_volumes` (for example `["db/data"]`)
+when its deletion is intended and the owner can approve it. A failed
+creation can return an intent in `outcome.next`. Preserve both guards when
+proposing it. See the [CLI examples](release-notes/v0.2.1.md).
 
 ## Read what the server serves
 

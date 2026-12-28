@@ -90,6 +90,7 @@ const (
 	HealthStatus_HEALTH_STATUS_UNHEALTHY   HealthStatus = 3
 	// Not enough fresh evidence to tell.
 	HealthStatus_HEALTH_STATUS_UNKNOWN HealthStatus = 4
+	HealthStatus_HEALTH_STATUS_STOPPED HealthStatus = 5
 )
 
 // Enum value maps for HealthStatus.
@@ -100,6 +101,7 @@ var (
 		2: "HEALTH_STATUS_DEGRADED",
 		3: "HEALTH_STATUS_UNHEALTHY",
 		4: "HEALTH_STATUS_UNKNOWN",
+		5: "HEALTH_STATUS_STOPPED",
 	}
 	HealthStatus_value = map[string]int32{
 		"HEALTH_STATUS_UNSPECIFIED": 0,
@@ -107,6 +109,7 @@ var (
 		"HEALTH_STATUS_DEGRADED":    2,
 		"HEALTH_STATUS_UNHEALTHY":   3,
 		"HEALTH_STATUS_UNKNOWN":     4,
+		"HEALTH_STATUS_STOPPED":     5,
 	}
 )
 
@@ -1346,13 +1349,14 @@ const file_oap_v1_world_proto_rawDesc = "" +
 	"\x12COMPONENT_KIND_WEB\x10\x01\x12\x19\n" +
 	"\x15COMPONENT_KIND_WORKER\x10\x02\x12\x16\n" +
 	"\x12COMPONENT_KIND_JOB\x10\x03\x12\x17\n" +
-	"\x13COMPONENT_KIND_DATA\x10\x04*\x9c\x01\n" +
+	"\x13COMPONENT_KIND_DATA\x10\x04*\xb7\x01\n" +
 	"\fHealthStatus\x12\x1d\n" +
 	"\x19HEALTH_STATUS_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15HEALTH_STATUS_HEALTHY\x10\x01\x12\x1a\n" +
 	"\x16HEALTH_STATUS_DEGRADED\x10\x02\x12\x1b\n" +
 	"\x17HEALTH_STATUS_UNHEALTHY\x10\x03\x12\x19\n" +
-	"\x15HEALTH_STATUS_UNKNOWN\x10\x04*\x91\x01\n" +
+	"\x15HEALTH_STATUS_UNKNOWN\x10\x04\x12\x19\n" +
+	"\x15HEALTH_STATUS_STOPPED\x10\x05*\x91\x01\n" +
 	"\bEdgeType\x12\x19\n" +
 	"\x15EDGE_TYPE_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eEDGE_TYPE_HTTP\x10\x01\x12\x16\n" +

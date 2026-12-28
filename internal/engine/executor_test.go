@@ -15,6 +15,7 @@ import (
 	"github.com/mohsalsaleem/OpenAppPlatform/internal/core/ops"
 	"github.com/mohsalsaleem/OpenAppPlatform/internal/core/plan"
 	"github.com/mohsalsaleem/OpenAppPlatform/internal/core/spec"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/structpb"
 )
 
@@ -84,8 +85,8 @@ func compile(t testing.TB, name string, cur any, history map[string]any, in *oap
 // scenarios mirrors the planner's golden plans.
 func scenarios(t testing.TB) []scenario {
 	h := map[string]any{}
-	up := compile(t, "scale 1 to 3", tree(t, web), h, on("site", &oapv1.Scale{Component: "web", Instances: 3}))
-	down := compile(t, "scale 3 to 1", up.op.NewTree, h, on("site", &oapv1.Scale{Component: "web", Instances: 1}))
+	up := compile(t, "scale 1 to 3", tree(t, web), h, on("site", &oapv1.Scale{Component: "web", Instances: proto.Int32(3)}))
+	down := compile(t, "scale 3 to 1", up.op.NewTree, h, on("site", &oapv1.Scale{Component: "web", Instances: proto.Int32(1)}))
 	deploy := compile(t, "deploy with job", tree(t, shop), h, on("shop", &oapv1.Deploy{Images: map[string]string{
 		"api": "reg/api:8", "worker": "reg/api:8", "migrate": "reg/migrations:8"}}))
 	oldHash, _ := spec.Hash(deploy.oldTree)
@@ -355,4 +356,33 @@ func indexOf(list []string, s string) int {
 		}
 	}
 	return -1
+}
+
+func TestRemovalCrashRecovery(t *testing.T) {
+	for _, volumes := range [][]string{nil, {"db/pgdata"}} {
+		in := &oapv1.Intent{Application: "shop", Change: &oapv1.Intent_Remove{Remove: &oapv1.Remove{DeleteVolumes: volumes}}}
+		sc := compile(t, "remove shop", tree(t, shop), map[string]any{}, in)
+		sc.op.OldTree = sc.oldTree
+		for i := range sc.op.Steps {
+			for _, point := range []string{BeforeIntent, AfterIntent, BeforeOutcome} {
+				w := newWorld(t, sc)
+				x := w.executor()
+				x.crash = func(step int, p string) bool { return step == i && p == point }
+				if err := x.Run(ctx, sc.op); !errors.Is(err, ErrCrashed) {
+					t.Fatalf("step %d %s %v", i, point, err)
+				}
+				if err := w.executor().Run(ctx, sc.op); err != nil {
+					t.Fatalf("resume %d %s %v", i, point, err)
+				}
+				obs, _ := w.runtime.Observe(ctx)
+				cfg, _, _ := w.edge.Config(ctx)
+				if len(obs.Jobs)+len(obs.Instances)+len(cfg.Members) != 0 || w.runtime.Deletes != len(volumes) || w.desired.Commits != 1 {
+					t.Fatalf("incomplete or repeated effect after %d %s", i, point)
+				}
+				if _, _, err := w.desired.Get(ctx, "shop"); !errors.Is(err, ops.ErrNoApplication) {
+					t.Fatal(err)
+				}
+			}
+		}
+	}
 }

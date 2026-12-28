@@ -184,3 +184,24 @@ func TestStartEventWithoutHealthCheck(t *testing.T) {
 	}
 	t.Fatal("no start event")
 }
+
+// Hyphenated names can produce identical Docker names. Check every ownership
+// label before reuse, snapshot or deletion even within one installation.
+func TestVolumeOwnershipOnRemoval(t *testing.T) {
+	r := newRuntime(t)
+	name := volumeName(r.Install, "shop-api", "web", "data")
+	labels := r.labels(RoleVolume)
+	labels[LabelApplication], labels[LabelComponent], labels[LabelVolume] = "shop-api", "web", "data"
+	if err := r.ensureVolume(ctx, name, labels); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.DeleteVolume(ctx, "shop", "api-web", "data"); err == nil {
+		t.Fatal("deleted another app's volume")
+	}
+	if _, err := r.SnapshotVolume(ctx, "test", "shop", "api-web", "data"); err == nil {
+		t.Fatal("copied another app's volume")
+	}
+	if err := r.DeleteVolume(ctx, "shop-api", "web", "data"); err != nil {
+		t.Fatal(err)
+	}
+}

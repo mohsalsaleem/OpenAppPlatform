@@ -21,7 +21,7 @@ Edges: api → db (database); edge → api (route).
 
 You are agent `claude`. Applications: *. Actions: scale, deploy, rollback.
 
-- shop: deploy (allowed), rollback (allowed), add-component (needs approval), spec-patch (needs approval)
+- shop: deploy (allowed), rollback (allowed), add-component (needs approval), spec-patch (needs approval), remove (needs approval)
 - shop/api: scale (allowed), configure (needs approval), remove-component (needs approval)
 - shop/db: scale (allowed), configure (needs approval), remove-component (needs approval)
 - shop/migrate: scale (allowed), configure (needs approval), remove-component (needs approval)

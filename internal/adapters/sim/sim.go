@@ -475,3 +475,36 @@ func (s Secrets) Resolve(ctx context.Context, refs map[string]string) (map[strin
 	}
 	return out, nil
 }
+
+func (r *Runtime) RemoveApplication(ctx context.Context, app string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for ref := range r.instances {
+		if ref.Application == app {
+			delete(r.instances, ref)
+			r.Stops[ref]++
+		}
+	}
+	kept := r.jobs[:0]
+	for _, j := range r.jobs {
+		if j.Application != app {
+			kept = append(kept, j)
+		}
+	}
+	r.jobs = kept
+	return nil
+}
+
+func (d *Desired) Remove(ctx context.Context, app, expected, author, message string) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if tree, ok := d.current[app]; ok {
+		h, err := spec.Hash(tree)
+		if err != nil || h != expected {
+			return fmt.Errorf("sim: desired state changed")
+		}
+		delete(d.current, app)
+		d.Commits++
+	}
+	return nil
+}

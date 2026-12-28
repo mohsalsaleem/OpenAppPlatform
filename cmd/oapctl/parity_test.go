@@ -25,6 +25,7 @@ import (
 	"github.com/mohsalsaleem/OpenAppPlatform/internal/surface/agentapi"
 	"github.com/mohsalsaleem/OpenAppPlatform/internal/surface/mcp"
 	"github.com/mohsalsaleem/OpenAppPlatform/internal/surface/wire"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/structpb"
 )
 
@@ -88,7 +89,10 @@ func intents(t *testing.T) []*oapv1.Intent {
 	}
 	return []*oapv1.Intent{
 		{Application: "site", Because: "apply oap.yaml", Change: &oapv1.Intent_SpecPatch{SpecPatch: &oapv1.SpecPatch{MergePatch: st}}},
-		{Application: "site", Because: "scale web to 2", Change: &oapv1.Intent_Scale{Scale: &oapv1.Scale{Component: "web", Instances: 2}}},
+		{Application: "site", Because: "scale web to 2", Change: &oapv1.Intent_Scale{Scale: &oapv1.Scale{Component: "web", Instances: proto.Int32(2)}}},
+		{Application: "site", Because: "scale web to 0", Change: &oapv1.Intent_Scale{Scale: &oapv1.Scale{Component: "web", Instances: proto.Int32(0)}}},
+		{Application: "site", Because: "scale web to 1", Change: &oapv1.Intent_Scale{Scale: &oapv1.Scale{Component: "web", Instances: proto.Int32(1)}}},
+		{Application: "site", Because: "remove site", Change: &oapv1.Intent_Remove{Remove: &oapv1.Remove{}}},
 	}
 }
 
@@ -155,6 +159,11 @@ func viaCLI(t *testing.T, url string) {
 	}
 	if code := h.run("app", "scale", "site", "web", "2", "--yes"); code != 0 {
 		t.Fatalf("app scale: %d\n%s", code, h.out.String())
+	}
+	for _, args := range [][]string{{"app", "scale", "site", "web", "0", "--yes"}, {"app", "scale", "site", "web", "1", "--yes"}, {"app", "remove", "site", "--yes"}} {
+		if code := h.run(args...); code != 0 {
+			t.Fatalf("%v: %d %s", args, code, h.out.String())
+		}
 	}
 }
 

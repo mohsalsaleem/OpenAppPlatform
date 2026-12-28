@@ -8,7 +8,7 @@
   application
 - [Agents guide](agents.md): device login, MCP, the skill and the briefing
 - [Security model](security.md): actors, what protects what, known limits
-- [Release notes](release-notes/v0.2.0.md) and the [roadmap](../ROADMAP.md)
+- [Release notes](release-notes/v0.2.1.md) and the [roadmap](../ROADMAP.md)
 
 ## Design
 

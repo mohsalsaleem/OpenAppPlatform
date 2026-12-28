@@ -158,7 +158,7 @@ func Render(in Input) string {
 	for _, a := range apps {
 		for _, c := range a.GetComponents() {
 			h := c.GetHealth()
-			if c.GetConverged() && h.GetStatus() == oapv1.HealthStatus_HEALTH_STATUS_HEALTHY && !h.GetFreshness().GetStale() {
+			if c.GetConverged() && (h.GetStatus() == oapv1.HealthStatus_HEALTH_STATUS_HEALTHY || h.GetStatus() == oapv1.HealthStatus_HEALTH_STATUS_STOPPED) && !h.GetFreshness().GetStale() {
 				continue
 			}
 			n++
