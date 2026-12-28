@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"google.golang.org/protobuf/proto"
 	"sort"
+	"strings"
 
 	oapv1 "github.com/mohsalsaleem/OpenAppPlatform/gen/oap/v1"
 	"github.com/mohsalsaleem/OpenAppPlatform/internal/core/model"
@@ -80,6 +81,9 @@ func step(kind oapv1.StepKind, component string, ordinal int, release, image str
 // Build plans a change.
 func Build(in Input) *Plan {
 	b := &builder{in: in, touched: map[string]bool{}}
+	if in.Intent.GetRemove() != nil {
+		return b.removeApplication()
+	}
 	write := b.add(&oapv1.Step{Kind: oapv1.StepKind_STEP_KIND_WRITE_DESIRED})
 	ready := map[string]int{} // component -> step after which it is ready in this plan
 	for _, name := range in.New.Order() {
@@ -291,6 +295,36 @@ func (b *builder) removeInstance(name string, i int, c spec.Component, wasRouted
 		prev = []int{last}
 	}
 	return b.add(step(oapv1.StepKind_STEP_KIND_STOP, name, i, release, ""), prev...)
+}
+
+// removeApplication keeps desired state available for retries until teardown
+// succeeds. A final sweep catches jobs and releases left by failed rollouts.
+func (b *builder) removeApplication() *Plan {
+	order := b.in.Old.Order()
+	last := -1
+	for i := len(order) - 1; i >= 0; i-- {
+		name := order[i]
+		c := b.in.Old.Components[name]
+		b.touched[name] = true
+		if c.Kind == spec.KindJob {
+			continue
+		}
+		for n := c.Instances; n > 0; n-- {
+			last = b.removeInstance(name, n, c, routed(b.in.Old, name), []int{last})
+		}
+		if c.Instances == 0 {
+			for _, v := range sortedKeys(c.Volumes) {
+				last = b.add(&oapv1.Step{Kind: oapv1.StepKind_STEP_KIND_SNAPSHOT_VOLUME, Component: name, Volume: v}, last)
+			}
+		}
+	}
+	last = b.add(&oapv1.Step{Kind: oapv1.StepKind_STEP_KIND_REMOVE_RUNTIME}, last)
+	for _, key := range b.in.DeleteVolumes {
+		component, volume, _ := strings.Cut(key, "/")
+		last = b.add(&oapv1.Step{Kind: oapv1.StepKind_STEP_KIND_DELETE_VOLUME, Component: component, Volume: volume}, last)
+	}
+	b.add(&oapv1.Step{Kind: oapv1.StepKind_STEP_KIND_REMOVE_DESIRED}, last)
+	return &Plan{Steps: b.steps, BlastRadius: &oapv1.BlastRadius{Components: sortedKeys(b.touched), Downtime: "full"}, Irreversible: b.irreversible()}
 }
 
 // removals stops components that are no longer desired, dependents first, and

@@ -224,6 +224,9 @@ func (a *app) runIntent(ctx context.Context, client oapv1connect.AgentServiceCli
 	var lines []string
 	for i, step := range p.Steps {
 		target := step.Component
+		if step.Volume != "" {
+			target += "/" + step.Volume
+		}
 		if step.Ordinal > 0 {
 			target = fmt.Sprintf("%s#%d", step.Component, step.Ordinal)
 		}
@@ -672,4 +675,21 @@ func (a *app) applyCmd(ctx context.Context, args []string) int {
 		a.u().Success(fmt.Sprintf("Applied %s (operation %s).", pos[0], opID))
 	}
 	return code
+}
+
+func (a *app) appRemove(ctx context.Context, args []string) int {
+	defer func() { a.mode = human }()
+	req := &oapv1.Remove{}
+	pos, yes, err := a.intentFlags("app remove", args, func(fs *flag.FlagSet) {
+		fs.Func("delete-volume", "permanently delete this component/volume (repeatable)", func(v string) error { req.DeleteVolumes = append(req.DeleteVolumes, v); return nil })
+		fs.StringVar(&req.ExpectedSpecHash, "expected-spec-hash", "", "require this desired revision")
+	})
+	if err != nil {
+		return 2
+	}
+	if len(pos) != 1 {
+		return a.fail(errors.New("usage: app remove APP [--delete-volume COMPONENT/VOLUME]"))
+	}
+	in := &oapv1.Intent{Application: pos[0], Because: "remove " + pos[0], Change: &oapv1.Intent_Remove{Remove: req}}
+	return a.runAppIntent(ctx, in, yes, "Removed "+pos[0])
 }

@@ -142,6 +142,8 @@ func Compile(cur Current, in *oapv1.Intent) (*Result, *Error) {
 	res := &Result{Kind: KindOf(in)}
 	var err *Error
 	switch c := in.GetChange().(type) {
+	case *oapv1.Intent_Remove:
+		return remove(cur, c.Remove)
 	case *oapv1.Intent_Scale:
 		err = scale(components, c.Scale)
 	case *oapv1.Intent_Deploy:
@@ -158,7 +160,7 @@ func Compile(cur Current, in *oapv1.Intent) (*Result, *Error) {
 	case *oapv1.Intent_SpecPatch:
 		tree, err = specPatch(tree, c.SpecPatch)
 	default:
-		return nil, fail(WhyMissingChange, "change", "name one change: scale, deploy, rollback, configure, add_component, remove_component or spec_patch")
+		return nil, fail(WhyMissingChange, "change", "name one change: scale, deploy, rollback, configure, add_component, remove_component, remove or spec_patch")
 	}
 	if err != nil {
 		return nil, err
@@ -470,4 +472,26 @@ func sortedKeys[V any](m map[string]V) []string {
 	}
 	sort.Strings(keys)
 	return keys
+}
+
+// remove compiles to an empty application for policy comparison only. The
+// executor removes the file last and never persists an empty specification.
+func remove(cur Current, req *oapv1.Remove) (*Result, *Error) {
+	old, problems := spec.ParseApplication(cur.Tree)
+	if len(problems) > 0 || req == nil {
+		return nil, fail(WhyBadValue, "remove", "removal requires an existing application")
+	}
+	hash, _ := spec.Hash(cur.Tree)
+	if req.ExpectedSpecHash != "" && req.ExpectedSpecHash != hash {
+		return nil, fail(WhyBadValue, "remove.expected_spec_hash", "the application changed since the recovery suggestion")
+	}
+	seen := map[string]bool{}
+	for _, key := range req.DeleteVolumes {
+		component, v, ok := strings.Cut(key, "/")
+		if !ok || seen[key] || old.Components[component].Volumes[v] == "" {
+			return nil, fail(WhyBadValue, "remove.delete_volumes", "name each existing component/volume once: %q", key)
+		}
+		seen[key] = true
+	}
+	return &Result{Kind: KindRemove, App: &spec.Application{Name: old.Name, Components: map[string]spec.Component{}}, Changes: spec.Diff(cur.Tree, map[string]any{"components": map[string]any{}}), DeleteVolumes: sortedKeys(seen)}, nil
 }

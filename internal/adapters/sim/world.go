@@ -438,3 +438,14 @@ func (w *World) FailureReasons() []string {
 	sort.Strings(out)
 	return out
 }
+
+func (r worldRuntime) RemoveApplication(ctx context.Context, app string) error {
+	for _, ref := range r.w.runtime.Running() {
+		if ref.Application == app {
+			if err := r.Stop(ctx, ref); err != nil {
+				return err
+			}
+		}
+	}
+	return r.w.runtime.RemoveApplication(ctx, app)
+}

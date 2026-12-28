@@ -113,6 +113,10 @@ func (s *Service) Ask(ctx context.Context, c Caller, req *oapv1.AskRequest) (*oa
 			return nil, err
 		}
 		app = p.GetIntent().GetApplication()
+		if p.GetIntent().GetRemove() != nil {
+			req = proto.Clone(req).(*oapv1.AskRequest)
+			req.Question = "Approve " + summary(p.GetIntent()) + "?"
+		}
 		if !c.Allows(app) {
 			return nil, outOfScope(c, app)
 		}

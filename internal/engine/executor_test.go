@@ -357,3 +357,32 @@ func indexOf(list []string, s string) int {
 	}
 	return -1
 }
+
+func TestRemovalCrashRecovery(t *testing.T) {
+	for _, volumes := range [][]string{nil, {"db/pgdata"}} {
+		in := &oapv1.Intent{Application: "shop", Change: &oapv1.Intent_Remove{Remove: &oapv1.Remove{DeleteVolumes: volumes}}}
+		sc := compile(t, "remove shop", tree(t, shop), map[string]any{}, in)
+		sc.op.OldTree = sc.oldTree
+		for i := range sc.op.Steps {
+			for _, point := range []string{BeforeIntent, AfterIntent, BeforeOutcome} {
+				w := newWorld(t, sc)
+				x := w.executor()
+				x.crash = func(step int, p string) bool { return step == i && p == point }
+				if err := x.Run(ctx, sc.op); !errors.Is(err, ErrCrashed) {
+					t.Fatalf("step %d %s %v", i, point, err)
+				}
+				if err := w.executor().Run(ctx, sc.op); err != nil {
+					t.Fatalf("resume %d %s %v", i, point, err)
+				}
+				obs, _ := w.runtime.Observe(ctx)
+				cfg, _, _ := w.edge.Config(ctx)
+				if len(obs.Jobs)+len(obs.Instances)+len(cfg.Members) != 0 || w.runtime.Deletes != len(volumes) || w.desired.Commits != 1 {
+					t.Fatalf("incomplete or repeated effect after %d %s", i, point)
+				}
+				if _, _, err := w.desired.Get(ctx, "shop"); !errors.Is(err, ops.ErrNoApplication) {
+					t.Fatal(err)
+				}
+			}
+		}
+	}
+}

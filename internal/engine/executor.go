@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	oapv1 "github.com/mohsalsaleem/OpenAppPlatform/gen/oap/v1"
@@ -47,6 +48,8 @@ type Operation struct {
 
 // Executor runs operations.
 type Executor struct {
+	edgeMu  sync.Mutex // serialize changes to the shared route table
+	init    sync.Once
 	Runtime ports.Runtime
 	Edge    ports.Edge
 	Journal ports.OpStore
@@ -103,7 +106,7 @@ func (x *Executor) defaults() {
 
 // Run executes an operation, resuming from whatever the journal recorded.
 func (x *Executor) Run(ctx context.Context, op Operation) error {
-	x.defaults()
+	x.init.Do(x.defaults)
 	states, err := x.states(ctx, op.ID)
 	if err != nil {
 		return err
@@ -263,6 +266,8 @@ func (x *Executor) step(ctx context.Context, op Operation, i int, s *oapv1.Step)
 		return stepDetail{}, err
 
 	case oapv1.StepKind_STEP_KIND_ROUTE_ADD, oapv1.StepKind_STEP_KIND_ROUTE_REMOVE:
+		x.edgeMu.Lock()
+		defer x.edgeMu.Unlock()
 		cfg, _, err := x.Edge.Config(ctx)
 		if err != nil {
 			return stepDetail{}, err
@@ -317,7 +322,18 @@ func (x *Executor) step(ctx context.Context, op Operation, i int, s *oapv1.Step)
 
 	case oapv1.StepKind_STEP_KIND_SNAPSHOT_VOLUME:
 		id, err := x.Runtime.SnapshotVolume(ctx, fmt.Sprintf("%s/%d", op.ID, i), op.Application, s.Component, s.Volume)
+		if errors.Is(err, ops.ErrNoVolume) && op.NewTree == nil {
+			return stepDetail{Reason: "volume absent during removal"}, nil
+		}
 		return stepDetail{Snapshot: id}, err
+	case oapv1.StepKind_STEP_KIND_REMOVE_RUNTIME:
+		return stepDetail{}, x.removeRuntime(ctx, op, i)
+	case oapv1.StepKind_STEP_KIND_REMOVE_DESIRED:
+		hash, err := spec.Hash(op.OldTree)
+		if err != nil {
+			return stepDetail{}, err
+		}
+		return stepDetail{}, x.Desired.Remove(ctx, op.Application, hash, op.Author, op.Message)
 
 	case oapv1.StepKind_STEP_KIND_DELETE_VOLUME:
 		return stepDetail{}, x.Runtime.DeleteVolume(ctx, op.Application, s.Component, s.Volume)
@@ -389,4 +405,42 @@ func (x *Executor) runJob(ctx context.Context, op Operation, i int, s *oapv1.Ste
 			return err
 		}
 	}
+}
+
+// removeRuntime reconciles stale routes as well as the planned release.
+// Read the runtime again on replay so an interrupted drain still completes.
+func (x *Executor) removeRuntime(ctx context.Context, op Operation, i int) error {
+	x.edgeMu.Lock()
+	defer x.edgeMu.Unlock()
+	cfg, _, err := x.Edge.Config(ctx)
+	if err != nil {
+		return err
+	}
+	next := ops.EdgeConfig{}
+	for _, m := range cfg.Members {
+		if m.Instance.Application != op.Application {
+			next.Members = append(next.Members, m)
+		}
+	}
+	gen, err := x.Edge.Apply(ctx, next)
+	if err != nil {
+		return err
+	}
+	if err := x.Edge.Confirmed(ctx, gen); err != nil {
+		return err
+	}
+	obs, err := x.Runtime.Observe(ctx)
+	if err != nil {
+		return err
+	}
+	for _, in := range obs.Instances {
+		if in.Application != op.Application {
+			continue
+		}
+		_, err := x.step(ctx, op, i, &oapv1.Step{Kind: oapv1.StepKind_STEP_KIND_DRAIN, Component: in.Component, Ordinal: in.Ordinal, Release: in.Release})
+		if err != nil {
+			return err
+		}
+	}
+	return x.Runtime.RemoveApplication(ctx, op.Application)
 }

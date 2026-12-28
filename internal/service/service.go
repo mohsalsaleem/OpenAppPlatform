@@ -523,6 +523,13 @@ func (s *Service) Propose(ctx context.Context, c Caller, req *oapv1.ProposeReque
 }
 
 func summary(in *oapv1.Intent) string {
+	if remove := in.GetRemove(); remove != nil {
+		action := "remove application " + in.Application
+		if len(remove.DeleteVolumes) > 0 {
+			return action + " and permanently delete volumes " + strings.Join(remove.DeleteVolumes, ", ")
+		}
+		return action + " and keep its volumes"
+	}
 	if b := strings.TrimSpace(in.GetBecause()); b != "" {
 		return b
 	}
@@ -560,6 +567,14 @@ func (s *Service) operation(ctx context.Context, id string, p *oapv1.Proposal, f
 	app := in.GetApplication()
 	op := engine.Operation{ID: id, Application: app, Steps: p.GetSteps(), Author: p.GetAgent(), Message: summary(in)}
 	base, err := s.current(ctx, app, creates(in))
+	if !fresh && in.GetRemove() != nil && codeMissing(err) {
+		// A crash may have happened after the last git commit.
+		var found bool
+		base, found, err = s.Desired.ByHash(ctx, p.GetBaseSpecHash())
+		if err == nil && !found {
+			return op, fail(FailedPrecondition, WhyStaleBase, "missing base for interrupted removal")
+		}
+	}
 	if err != nil {
 		return op, err
 	}
@@ -653,6 +668,9 @@ func (s *Service) Apply(ctx context.Context, c Caller, req *oapv1.ApplyRequest) 
 		}
 		s.runExtension(id, p)
 		return &oapv1.ApplyResponse{OperationId: id, EntryId: entryID}, nil
+	}
+	if err := s.checkRemovalConflict(ctx, p, entries); err != nil {
+		return nil, err
 	}
 	op, err := s.operation(ctx, id, p, true)
 	if err != nil {
@@ -1016,4 +1034,57 @@ func unrouted(c *oapv1.Component) bool {
 		}
 	}
 	return false
+}
+
+func codeMissing(err error) bool {
+	var e *Error
+	return errors.As(err, &e) && e.Code == NotFound
+}
+
+// An approval must never carry across removal and recreation under the same
+// name, even if both specifications hash identically. Apply holds s.mu.
+func (s *Service) checkRemovalConflict(ctx context.Context, p *oapv1.Proposal, entries []ops.Entry) error {
+	removing := p.Intent.GetRemove() != nil
+	if removing {
+		env, err := s.envelope(ctx)
+		if err != nil {
+			return err
+		}
+		if env.Version != p.EnvelopeVersion {
+			return fail(FailedPrecondition, WhyStaleBase, "policy changed; propose removal again")
+		}
+	}
+	done := map[string]uint64{}
+	proposals := map[string]*oapv1.Proposal{}
+	for _, e := range entries {
+		switch e.Kind {
+		case KindOutcome:
+			done[e.Operation] = e.Revision
+		case KindProposal:
+			je, err := decode(e.Data)
+			if err != nil {
+				return err
+			}
+			if q := je.GetProposal(); q.GetIntent().GetApplication() == p.Intent.Application {
+				proposals[q.Id] = q
+			}
+		}
+	}
+	for _, e := range entries {
+		if e.Kind != KindApply {
+			continue
+		}
+		je, err := decode(e.Data)
+		if err != nil {
+			return err
+		}
+		q := proposals[je.GetParentId()]
+		if q == nil || (!removing && q.Intent.GetRemove() == nil) {
+			continue
+		}
+		if done[e.Operation] == 0 || done[e.Operation] > p.BaseRevision {
+			return fail(FailedPrecondition, WhyStaleBase, "another operation affects %s; await it and propose again", p.Intent.Application)
+		}
+	}
+	return nil
 }

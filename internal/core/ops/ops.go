@@ -14,6 +14,8 @@ import (
 // no desired state.
 var ErrNoApplication = errors.New("no such application")
 
+var ErrNoVolume = errors.New("volume does not exist")
+
 // InstanceRef identifies an instance by the labels OAP puts on it. Two
 // instances with the same ref are the same instance.
 type InstanceRef struct {
