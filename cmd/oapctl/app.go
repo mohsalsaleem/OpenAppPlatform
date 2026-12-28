@@ -10,7 +10,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"google.golang.org/protobuf/proto"
 	"io"
 	"net"
 	"net/http"
@@ -25,6 +24,7 @@ import (
 	"github.com/mohsalsaleem/OpenAppPlatform/internal/adapters/desiredyaml"
 	"github.com/mohsalsaleem/OpenAppPlatform/internal/core/host"
 	"github.com/mohsalsaleem/OpenAppPlatform/internal/core/spec"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/structpb"
 )
 
@@ -631,7 +631,7 @@ func (a *app) applyAndFollow(ctx context.Context, client oapv1connect.AgentServi
 			msg := fmt.Sprintf("%s: %s", strings.ToLower(strings.TrimPrefix(outcome.GetStatus().String(), "OUTCOME_STATUS_")), strings.Join(rs, "; "))
 			for _, next := range outcome.GetNext() {
 				if remove := next.GetRemove(); remove != nil && remove.ExpectedSpecHash != "" && len(remove.DeleteVolumes) == 0 {
-					msg += fmt.Sprintf("\nReview cleanup with %s app remove %s --expected-spec-hash %s --json", a.cli, next.Application, remove.ExpectedSpecHash)
+					msg += fmt.Sprintf("\nReview cleanup with %s app remove %s --expected-spec-hash %s --failed-operation %s --json", a.cli, next.Application, remove.ExpectedSpecHash, remove.FailedOperationId)
 				}
 			}
 			if rb := p.GetUndo().GetRollback(); rb != nil {
@@ -687,6 +687,7 @@ func (a *app) appRemove(ctx context.Context, args []string) int {
 	req := &oapv1.Remove{}
 	pos, yes, err := a.intentFlags("app remove", args, func(fs *flag.FlagSet) {
 		fs.Func("delete-volume", "permanently delete this component/volume (repeatable)", func(v string) error { req.DeleteVolumes = append(req.DeleteVolumes, v); return nil })
+		fs.StringVar(&req.FailedOperationId, "failed-operation", "", "only clean up this failed create")
 		fs.StringVar(&req.ExpectedSpecHash, "expected-spec-hash", "", "require this desired revision")
 	})
 	if err != nil {

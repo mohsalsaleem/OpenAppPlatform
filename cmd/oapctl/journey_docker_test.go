@@ -117,6 +117,10 @@ func newRemoteJourneyHost(t *testing.T) *journeyHost {
 }
 
 func newJourneyHost(t *testing.T, memory ...string) *journeyHost {
+	return journeyStartingWith(t, "oapd:journey-test", memory...)
+}
+
+func journeyStartingWith(t *testing.T, initial string, memory ...string) *journeyHost {
 	t.Helper()
 	run := func(stdin []byte, name string, args ...string) string {
 		t.Helper()
@@ -149,7 +153,7 @@ func newJourneyHost(t *testing.T, memory ...string) *journeyHost {
 apk add -q --no-cache curl socat`)
 	load, _ := host.LoadImageCommand(image)
 	run([]byte(run(nil, "docker", "save", image)), "docker", "exec", "-i", h.name, "sh", "-c", load)
-	script, err := host.Install{ID: "journey1", Oapd: image, Caddy: host.CaddyImage}.Script()
+	script, err := host.Install{ID: "journey1", Oapd: initial, Caddy: host.CaddyImage}.Script()
 	if err != nil {
 		t.Fatal(err)
 	}

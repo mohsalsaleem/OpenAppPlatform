@@ -326,8 +326,10 @@ type Remove struct {
 	DeleteVolumes []string `protobuf:"bytes,1,rep,name=delete_volumes,json=deleteVolumes,proto3" json:"delete_volumes,omitempty"`
 	// A recovery suggestion may only remove the failed revision.
 	ExpectedSpecHash string `protobuf:"bytes,2,opt,name=expected_spec_hash,json=expectedSpecHash,proto3" json:"expected_spec_hash,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Recovery applies only while this remains the last application change.
+	FailedOperationId string `protobuf:"bytes,3,opt,name=failed_operation_id,json=failedOperationId,proto3" json:"failed_operation_id,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *Remove) Reset() {
@@ -370,6 +372,13 @@ func (x *Remove) GetDeleteVolumes() []string {
 func (x *Remove) GetExpectedSpecHash() string {
 	if x != nil {
 		return x.ExpectedSpecHash
+	}
+	return ""
+}
+
+func (x *Remove) GetFailedOperationId() string {
+	if x != nil {
+		return x.FailedOperationId
 	}
 	return ""
 }
@@ -1043,10 +1052,11 @@ const file_oap_v1_intent_proto_rawDesc = "" +
 	"\tcomponent\x18\x01 \x01(\tR\tcomponent\x12!\n" +
 	"\tinstances\x18\x02 \x01(\x05H\x00R\tinstances\x88\x01\x01B\f\n" +
 	"\n" +
-	"_instances\"]\n" +
+	"_instances\"\x8d\x01\n" +
 	"\x06Remove\x12%\n" +
 	"\x0edelete_volumes\x18\x01 \x03(\tR\rdeleteVolumes\x12,\n" +
-	"\x12expected_spec_hash\x18\x02 \x01(\tR\x10expectedSpecHash\"\x9f\x01\n" +
+	"\x12expected_spec_hash\x18\x02 \x01(\tR\x10expectedSpecHash\x12.\n" +
+	"\x13failed_operation_id\x18\x03 \x01(\tR\x11failedOperationId\"\x9f\x01\n" +
 	"\x06Deploy\x122\n" +
 	"\x06images\x18\x01 \x03(\v2\x1a.oap.v1.Deploy.ImagesEntryR\x06images\x12&\n" +
 	"\x06source\x18\x02 \x01(\v2\x0e.oap.v1.SourceR\x06source\x1a9\n" +

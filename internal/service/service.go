@@ -501,6 +501,11 @@ func (s *Service) Propose(ctx context.Context, c Caller, req *oapv1.ProposeReque
 	if in.GetBuild() != nil {
 		return s.proposeBuild(ctx, c, in, head)
 	}
+	if id := in.GetRemove().GetFailedOperationId(); id != "" {
+		if err := s.checkRecovery(ctx, in, id); err != nil {
+			return nil, err
+		}
+	}
 	tree, err := s.current(ctx, in.GetApplication(), creates(in))
 	if err != nil {
 		return nil, err
@@ -708,7 +713,7 @@ func (s *Service) submit(op engine.Operation) {
 			hash, herr := spec.Hash(op.NewTree)
 			_, current, gerr := s.Desired.Get(context.WithoutCancel(s.runCtx), op.Application)
 			if herr == nil && gerr == nil && hash == current {
-				next = []*oapv1.Intent{{Application: op.Application, Because: "clean up failed create " + op.ID, Change: &oapv1.Intent_Remove{Remove: &oapv1.Remove{ExpectedSpecHash: hash}}}}
+				next = []*oapv1.Intent{{Application: op.Application, Because: "clean up failed create " + op.ID, Change: &oapv1.Intent_Remove{Remove: &oapv1.Remove{ExpectedSpecHash: hash, FailedOperationId: op.ID}}}}
 			}
 		}
 		s.outcomeWith(op.ID, err, nil, nil, next...)
@@ -1094,6 +1099,56 @@ func (s *Service) checkRemovalConflict(ctx context.Context, p *oapv1.Proposal, e
 		if done[e.Operation] == 0 || done[e.Operation] > p.BaseRevision {
 			return fail(FailedPrecondition, WhyStaleBase, "another operation affects %s; await it and propose again", p.Intent.Application)
 		}
+	}
+	return nil
+}
+
+// checkRecovery distinguishes a failed creation from a later recreation
+// with the very same name and spec. A recovery never deletes volumes.
+func (s *Service) checkRecovery(ctx context.Context, in *oapv1.Intent, id string) error {
+	entries, err := s.entries(ctx, 0)
+	if err != nil {
+		return err
+	}
+	var last string
+	var offered bool
+	matches := map[string]bool{}
+	for _, e := range entries {
+		switch e.Kind {
+		case KindProposal:
+			je, err := decode(e.Data)
+			if err != nil {
+				return err
+			}
+			p := je.GetProposal()
+			if p.GetIntent().GetApplication() == in.Application && p.GetIntent().GetBuild() == nil {
+				matches[p.Id] = true
+			}
+		case KindApply:
+			je, err := decode(e.Data)
+			if err != nil {
+				return err
+			}
+			if matches[je.GetParentId()] {
+				last = e.Operation
+			}
+		case KindOutcome:
+			if e.Operation != id {
+				continue
+			}
+			je, err := decode(e.Data)
+			if err != nil {
+				return err
+			}
+			for _, n := range je.GetOutcome().GetNext() {
+				if n.Application == in.Application && proto.Equal(n.GetRemove(), in.GetRemove()) {
+					offered = true
+				}
+			}
+		}
+	}
+	if !offered || last != id {
+		return fail(InvalidArgument, WhyStaleBase, "cleanup no longer matches the last failed creation of %s", in.Application)
 	}
 	return nil
 }

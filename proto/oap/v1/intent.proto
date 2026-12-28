@@ -38,6 +38,8 @@ message Remove {
   repeated string delete_volumes = 1;
   // A recovery suggestion may only remove the failed revision.
   string expected_spec_hash = 2;
+  // Recovery applies only while this remains the last application change.
+  string failed_operation_id = 3;
 }
 
 // Deploy rolls out a new release of one or more components.

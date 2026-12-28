@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"google.golang.org/protobuf/proto"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -26,6 +25,7 @@ import (
 	"github.com/mohsalsaleem/OpenAppPlatform/internal/surface/agentapi"
 	"github.com/mohsalsaleem/OpenAppPlatform/internal/surface/mcp"
 	"github.com/mohsalsaleem/OpenAppPlatform/internal/surface/wire"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/structpb"
 )
 

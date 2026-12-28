@@ -1,8 +1,9 @@
 package service
 
 import (
-	oapv1 "github.com/mohsalsaleem/OpenAppPlatform/gen/oap/v1"
 	"testing"
+
+	oapv1 "github.com/mohsalsaleem/OpenAppPlatform/gen/oap/v1"
 )
 
 func (r *rig) change(t *testing.T, in *oapv1.Intent) *oapv1.Outcome {
@@ -131,6 +132,9 @@ func TestFailedCreateRecovery(t *testing.T) {
 	}
 	delete(r.runtime.Unhealthy, "web")
 	r.create(t)
+	if _, err := r.svc.Propose(ctx, Owner, &oapv1.ProposeRequest{Intent: o.Next[0]}); code(err) != InvalidArgument {
+		t.Fatal("cleanup accepted against a recreated app", err)
+	}
 	r.change(t, scale("site", 2))
 	if _, err := r.svc.Propose(ctx, Owner, &oapv1.ProposeRequest{Intent: o.Next[0]}); code(err) != InvalidArgument {
 		t.Fatal("stale cleanup accepted", err)
@@ -139,5 +143,38 @@ func TestFailedCreateRecovery(t *testing.T) {
 	failed := r.change(t, patch(t, "site", `{"components":{"web":{"image":"reg/site:bad"}}}`))
 	if failed.Status != oapv1.OutcomeStatus_OUTCOME_STATUS_NOT_ACHIEVED || len(failed.Next) != 0 {
 		t.Fatal(failed)
+	}
+}
+
+func TestRestartAfterRemovalCommit(t *testing.T) {
+	r := newRig(t)
+	r.create(t)
+	p, err := r.svc.Propose(ctx, Owner, &oapv1.ProposeRequest{Intent: removal("site")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := opID(p.Proposal.Id)
+	op, err := r.svc.operation(ctx, id, p.Proposal, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.svc.append(ctx, KindApply, id, &oapv1.JournalEntry{Id: "apply_remove", ParentId: p.Proposal.Id, Kind: oapv1.EntryKind_ENTRY_KIND_APPLY, Detail: &oapv1.JournalEntry_OperationId{OperationId: id}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.svc.Executor.Run(ctx, op); err != nil {
+		t.Fatal(err)
+	}
+	// Simulate losing the process after committing the deletion but before
+	// writing the operation outcome. Only Git history has the original spec.
+	r.svc = r.service()
+	if err := r.svc.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	events := r.await(t, id)
+	if o := events[len(events)-1].GetOutcome(); o.Status != oapv1.OutcomeStatus_OUTCOME_STATUS_ACHIEVED {
+		t.Fatal(o)
+	}
+	if r.desired.Commits != 2 {
+		t.Fatal(r.desired.Commits)
 	}
 }

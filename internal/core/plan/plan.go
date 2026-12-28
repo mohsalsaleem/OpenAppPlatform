@@ -7,13 +7,13 @@ package plan
 
 import (
 	"fmt"
-	"google.golang.org/protobuf/proto"
 	"sort"
 	"strings"
 
 	oapv1 "github.com/mohsalsaleem/OpenAppPlatform/gen/oap/v1"
 	"github.com/mohsalsaleem/OpenAppPlatform/internal/core/model"
 	"github.com/mohsalsaleem/OpenAppPlatform/internal/core/spec"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/structpb"
 )
 
