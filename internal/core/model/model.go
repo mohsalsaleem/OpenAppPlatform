@@ -207,10 +207,18 @@ func (b appBuilder) build() *oapv1.Application {
 		app.Components = append(app.Components, b.orphan(name))
 	}
 	app.Health = &oapv1.Health{Status: oapv1.HealthStatus_HEALTH_STATUS_HEALTHY, Freshness: b.fresh}
+	stopped := 0
 	for _, c := range app.Components {
+		if c.Health.Status == oapv1.HealthStatus_HEALTH_STATUS_STOPPED {
+			stopped++
+			continue
+		}
 		if rank(c.Health.Status) > rank(app.Health.Status) {
 			app.Health.Status = c.Health.Status
 		}
+	}
+	if stopped == len(app.Components) {
+		app.Health.Status = oapv1.HealthStatus_HEALTH_STATUS_STOPPED
 	}
 	if len(app.Components) == 0 {
 		app.Health.Status = oapv1.HealthStatus_HEALTH_STATUS_UNKNOWN
@@ -229,6 +237,12 @@ func (b appBuilder) component(name string, c spec.Component) *oapv1.Component {
 	out.Instances = instanceNodes(observed, b.fresh)
 	if c.Kind == spec.KindJob {
 		b.judgeJob(out, release)
+		return out
+	}
+	if c.Instances == 0 && len(observed) == 0 && b.observationGap() == "" {
+		out.Actual = &oapv1.ComponentState{}
+		out.Health = &oapv1.Health{Status: oapv1.HealthStatus_HEALTH_STATUS_STOPPED, Freshness: b.fresh}
+		out.Converged = true
 		return out
 	}
 	if len(observed) > 0 {

@@ -150,6 +150,9 @@ func (b *builder) component(name string, deps []int) int {
 	n, o := nc.Instances, 0
 	if existed {
 		o = oc.Instances
+		if o > 0 && n == 0 {
+			b.downtime = true
+		}
 	}
 	last := -1
 	prev := deps
