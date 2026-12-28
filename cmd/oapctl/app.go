@@ -629,6 +629,11 @@ func (a *app) applyAndFollow(ctx context.Context, client oapv1connect.AgentServi
 				rs = append(rs, r.Message)
 			}
 			msg := fmt.Sprintf("%s: %s", strings.ToLower(strings.TrimPrefix(outcome.GetStatus().String(), "OUTCOME_STATUS_")), strings.Join(rs, "; "))
+			for _, next := range outcome.GetNext() {
+				if remove := next.GetRemove(); remove != nil && remove.ExpectedSpecHash != "" && len(remove.DeleteVolumes) == 0 {
+					msg += fmt.Sprintf("\nReview cleanup with %s app remove %s --expected-spec-hash %s --json", a.cli, next.Application, remove.ExpectedSpecHash)
+				}
+			}
 			if rb := p.GetUndo().GetRollback(); rb != nil {
 				msg += fmt.Sprintf("\nRoll back with: %s app rollback %s --to %s", a.cli, p.GetIntent().GetApplication(), rb.ToRelease)
 			}

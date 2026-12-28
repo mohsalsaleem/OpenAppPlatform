@@ -702,7 +702,16 @@ func (s *Service) submit(op engine.Operation) {
 		if errors.As(err, &se) {
 			s.restoreDesired(op)
 		}
-		s.outcome(op.ID, err)
+		var next []*oapv1.Intent
+		if err != nil && op.Old == nil && op.NewTree != nil {
+			// Offer cleanup only when this create actually persisted its desired state.
+			hash, herr := spec.Hash(op.NewTree)
+			_, current, gerr := s.Desired.Get(context.WithoutCancel(s.runCtx), op.Application)
+			if herr == nil && gerr == nil && hash == current {
+				next = []*oapv1.Intent{{Application: op.Application, Because: "clean up failed create " + op.ID, Change: &oapv1.Intent_Remove{Remove: &oapv1.Remove{ExpectedSpecHash: hash}}}}
+			}
+		}
+		s.outcomeWith(op.ID, err, nil, nil, next...)
 	}()
 }
 
@@ -729,8 +738,8 @@ func (s *Service) outcome(id string, runErr error) { s.outcomeWith(id, runErr, n
 
 // outcomeWith records an operation's outcome, with the images it built and
 // their commits.
-func (s *Service) outcomeWith(id string, runErr error, images, commits map[string]string) {
-	o := &oapv1.Outcome{OperationId: id, Status: oapv1.OutcomeStatus_OUTCOME_STATUS_ACHIEVED}
+func (s *Service) outcomeWith(id string, runErr error, images, commits map[string]string, next ...*oapv1.Intent) {
+	o := &oapv1.Outcome{Next: next, OperationId: id, Status: oapv1.OutcomeStatus_OUTCOME_STATUS_ACHIEVED}
 	if runErr == nil {
 		o.Images, o.Commits = images, commits
 	}

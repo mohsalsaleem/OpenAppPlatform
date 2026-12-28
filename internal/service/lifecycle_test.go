@@ -112,3 +112,32 @@ func TestVolumeRemovalNeedsOwner(t *testing.T) {
 		t.Fatal(o, r.runtime.Deletes)
 	}
 }
+
+func TestFailedCreateRecovery(t *testing.T) {
+	r := newRig(t)
+	r.runtime.Unhealthy["web"] = true
+	o := r.change(t, patch(t, "site", siteJSON))
+	if o.Status != oapv1.OutcomeStatus_OUTCOME_STATUS_NOT_ACHIEVED || len(o.Next) != 1 || o.Next[0].GetRemove().GetExpectedSpecHash() == "" {
+		t.Fatal(o)
+	}
+	if r.runtime.Deletes != 0 {
+		t.Fatal("automatic deletion")
+	}
+	if _, _, err := r.desired.Get(ctx, "site"); err != nil {
+		t.Fatal(err)
+	}
+	if out := r.change(t, o.Next[0]); out.Status != oapv1.OutcomeStatus_OUTCOME_STATUS_ACHIEVED {
+		t.Fatal(out)
+	}
+	delete(r.runtime.Unhealthy, "web")
+	r.create(t)
+	r.change(t, scale("site", 2))
+	if _, err := r.svc.Propose(ctx, Owner, &oapv1.ProposeRequest{Intent: o.Next[0]}); code(err) != InvalidArgument {
+		t.Fatal("stale cleanup accepted", err)
+	}
+	r.runtime.Unhealthy["web"] = true
+	failed := r.change(t, patch(t, "site", `{"components":{"web":{"image":"reg/site:bad"}}}`))
+	if failed.Status != oapv1.OutcomeStatus_OUTCOME_STATUS_NOT_ACHIEVED || len(failed.Next) != 0 {
+		t.Fatal(failed)
+	}
+}
